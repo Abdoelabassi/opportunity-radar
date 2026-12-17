@@ -111,35 +111,12 @@
       "filter": true
     },
     {
-      "id": "alwadifa",
-      "name": "Alwadifa-Maroc - public & private jobs, concours (filtered)",
-      "kind": "rss",
-      "url": "https://www.alwadifa-maroc.com/feed/",
-      "field": "data",
-      "region": "Morocco",
-      "filter": true
-    },
-    {
       "id": "jobicy",
       "name": "Jobicy - remote jobs worldwide (filtered)",
       "kind": "jobicy",
       "url": "https://jobicy.com/api/v2/remote-jobs?count=100",
       "field": "data",
       "filter": true
-    },
-    {
-      "id": "themuse-data",
-      "name": "The Muse - Data & Analytics (worldwide)",
-      "kind": "themuse",
-      "url": "https://www.themuse.com/api/public/jobs?category=Data%20and%20Analytics&page=1",
-      "field": "data"
-    },
-    {
-      "id": "themuse-edu",
-      "name": "The Muse - Education (worldwide)",
-      "kind": "themuse",
-      "url": "https://www.themuse.com/api/public/jobs?category=Education&page=1",
-      "field": "teaching"
     }
   ]
 }

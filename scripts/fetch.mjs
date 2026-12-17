@@ -173,9 +173,11 @@ async function main() {
     try {
       const text = await getText(src);
       let items = parsers[src.kind](src, text).filter((i) => i.title && i.url);
+      const raw = items.length;
+      if (raw === 0) console.log(`[debug] ${src.id}: no items; response starts with: ${text.slice(0, 160).replace(/\s+/g, ' ')}`);
       if (src.filter) items = items.filter((i) => isRelevant(`${i.title} ${(i.tags || []).join(' ')}`));
       all.push(...items);
-      status.push({ id: src.id, name: src.name, url: src.url, ok: true, count: items.length, ms: Date.now() - t0 });
+      status.push({ id: src.id, name: src.name, url: src.url, ok: true, count: items.length, raw, ms: Date.now() - t0 });
     } catch (err) {
       // Reuse yesterday's records for this source so one outage doesn't empty it.
       const kept = [...prev.values()].filter((i) => i.source === src.id);
@@ -212,7 +214,7 @@ async function main() {
 
   const bad = status.filter((s) => !s.ok);
   console.log(`Wrote ${open.length} opportunities from ${status.length - bad.length}/${status.length} sources.`);
-  for (const s of status) console.log(`${s.ok ? 'ok ' : 'ERR'} ${String(s.count).padStart(4)}  ${s.name}${s.error ? '  -> ' + s.error : ''}`);
+  for (const s of status) console.log(`${s.ok ? 'ok ' : 'ERR'} ${String(s.count).padStart(4)}/${String(s.raw ?? '-').padStart(4)}  ${s.name}${s.error ? '  -> ' + s.error : ''}`);
 }
 
 main().catch((e) => { console.error(e); process.exit(1); });
