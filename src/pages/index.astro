@@ -28,6 +28,7 @@ const base = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL :
     <section class="filters" aria-label="Filters">
       <div class="chips" id="types" role="group" aria-label="Type"></div>
       <div class="chips" id="fields" role="group" aria-label="Field"></div>
+      <div class="chips" id="places" role="group" aria-label="Place"></div>
       <div class="row">
         <select id="region" aria-label="Region"><option value="">All regions</option></select>
         <select id="sort" aria-label="Sort">
@@ -64,12 +65,20 @@ const base = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL :
 
     const TYPE_LABELS = { postdoc: 'Postdoc', phd: 'PhD', master: "Master's", fellowship: 'Fellowship', job: 'Job', internship: 'Internship' };
     const FIELD_LABELS = { physics: 'Physics', data: 'Data / AI', teaching: 'Teaching' };
+    const PLACE_LABELS = { remote: '🌍 Remote', morocco: '🇲🇦 Morocco', Rabat: 'Rabat', 'Salé': 'Salé', 'Kénitra': 'Kénitra', Casablanca: 'Casablanca', Tanger: 'Tanger' };
+    const placeOk = (i, p) => {
+      const r = i.region || '';
+      if (p === 'remote') return /remote/i.test(r);
+      if (p === 'morocco') return /morocco|maroc/i.test(r);
+      return r.includes(p);
+    };
 
     const lastVisit = store.get('or:lastVisit', null);
     const state = {
       items: new Map(),
       types: new Set(store.get('or:types', [])),
       fields: new Set(store.get('or:fields', [])),
+      places: new Set(store.get('or:places', [])),
       saved: new Set(store.get('or:saved', [])),
       shown: 60,
     };
@@ -105,6 +114,7 @@ const base = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL :
     function matches(i) {
       if (state.types.size && !state.types.has(i.type)) return false;
       if (state.fields.size && !state.fields.has(i.field)) return false;
+      if (state.places.size && ![...state.places].some((p) => placeOk(i, p))) return false;
       const r = $('region').value;
       if (r && !(i.region || '').includes(r)) return false;
       if ($('onlyNew').checked && !isNew(i)) return false;
@@ -146,6 +156,7 @@ const base = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL :
     function render() {
       chips($('types'), TYPE_LABELS, state.types, 'or:types');
       chips($('fields'), FIELD_LABELS, state.fields, 'or:fields');
+      chips($('places'), PLACE_LABELS, state.places, 'or:places');
       let rows = [...state.items.values()].filter(matches);
       if ($('sort').value === 'deadline') {
         rows.sort((a, b) => (a.deadline || '9999') .localeCompare(b.deadline || '9999'));

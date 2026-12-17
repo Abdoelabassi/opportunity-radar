@@ -16,20 +16,6 @@
       "field": "physics"
     },
     {
-      "id": "inspire-p3",
-      "name": "INSPIRE-HEP Jobs (page 3)",
-      "kind": "inspire",
-      "url": "https://inspirehep.net/api/jobs?sort=mostrecent&size=250&q=status:open&page=3",
-      "field": "physics"
-    },
-    {
-      "id": "inspire-p4",
-      "name": "INSPIRE-HEP Jobs (page 4)",
-      "kind": "inspire",
-      "url": "https://inspirehep.net/api/jobs?sort=mostrecent&size=250&q=status:open&page=4",
-      "field": "physics"
-    },
-    {
       "id": "uk-nottingham",
       "name": "Univ. of Nottingham - Physics & Astronomy",
       "kind": "rss",
@@ -114,6 +100,46 @@
       "url": "https://himalayas.app/jobs/api?limit=100",
       "field": "data",
       "filter": true
+    },
+    {
+      "id": "dreamjob",
+      "name": "Dreamjob.ma - Morocco jobs (filtered)",
+      "kind": "rss",
+      "url": "https://www.dreamjob.ma/feed/",
+      "field": "data",
+      "region": "Morocco",
+      "filter": true
+    },
+    {
+      "id": "alwadifa",
+      "name": "Alwadifa-Maroc - public & private jobs, concours (filtered)",
+      "kind": "rss",
+      "url": "https://www.alwadifa-maroc.com/feed/",
+      "field": "data",
+      "region": "Morocco",
+      "filter": true
+    },
+    {
+      "id": "jobicy",
+      "name": "Jobicy - remote jobs worldwide (filtered)",
+      "kind": "jobicy",
+      "url": "https://jobicy.com/api/v2/remote-jobs?count=100",
+      "field": "data",
+      "filter": true
+    },
+    {
+      "id": "themuse-data",
+      "name": "The Muse - Data & Analytics (worldwide)",
+      "kind": "themuse",
+      "url": "https://www.themuse.com/api/public/jobs?category=Data%20and%20Analytics&page=1",
+      "field": "data"
+    },
+    {
+      "id": "themuse-edu",
+      "name": "The Muse - Education (worldwide)",
+      "kind": "themuse",
+      "url": "https://www.themuse.com/api/public/jobs?category=Education&page=1",
+      "field": "teaching"
     }
   ]
 }

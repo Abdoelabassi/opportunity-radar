@@ -6,7 +6,7 @@
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { XMLParser } from 'fast-xml-parser';
 import {
-  fromInspire, typeFromTitle, isTeaching, isRelevant, snippet, stripHtml, deadlineFromText,
+  fromInspire, typeFromTitle, isTeaching, isRelevant, snippet, stripHtml, deadlineFromText, cityOf,
 } from '../src/lib/classify.mjs';
 
 const FIXTURES = process.argv.includes('--fixtures');
@@ -39,11 +39,13 @@ function make(src, o) {
   const title = stripHtml(o.title || '');
   const type = o.type || typeFromTitle(title);
   const field = isTeaching(title) ? 'teaching' : (o.field || src.field || 'other');
+  const cities = cityOf(`${title} ${o.region || ''} ${(o.tags || []).join(' ')} ${o.summary || ''}`);
+  const region = cities.length ? `Morocco (${cities.join(', ')})` : (o.region || src.region || '');
   return {
     id: `${src.id}-${o.key}`,
     title,
     org: o.org || '',
-    region: o.region || src.region || '',
+    region,
     type,
     field,
     tags: (o.tags || []).slice(0, 6),
@@ -69,7 +71,9 @@ const parsers = {
     return items.map((it) => {
       const link = typeof it.link === 'object' ? it.link['@_href'] || str(it.link) : str(it.link);
       const desc = str(it.description || it.summary || it.content);
+      const cats = [].concat(it.category || []).map(str).filter(Boolean);
       return make(src, {
+        tags: cats,
         key: str(it.guid) || link,
         title: str(it.title),
         org: str(doc?.rss?.channel?.title).replace(/^Jobs at (the )?/i, '').replace(/\s*\|.*$/, ''),
@@ -112,6 +116,24 @@ const parsers = {
       region: `Remote (${(j.locationRestrictions || []).join(', ') || 'anywhere'})`,
       url: j.applicationLink || j.guid, tags: j.categories, summary: snippet(j.excerpt || j.description),
       posted: j.pubDate ? day(j.pubDate * 1000) : '',
+    }));
+  },
+
+  jobicy(src, text) {
+    const data = JSON.parse(text);
+    return (data.jobs || []).map((j) => make(src, {
+      key: j.id, title: j.jobTitle, org: j.companyName, region: `Remote (${j.jobGeo || 'anywhere'})`,
+      url: j.url, tags: [].concat(j.jobIndustry || [], j.jobType || []), summary: snippet(j.jobExcerpt || j.jobDescription),
+      posted: day(j.pubDate),
+    }));
+  },
+
+  themuse(src, text) {
+    const data = JSON.parse(text);
+    return (data.results || []).map((j) => make(src, {
+      key: j.id, title: j.name, org: j.company?.name, region: (j.locations || []).map((l) => l.name).join(', '),
+      url: j.refs?.landing_page, tags: (j.categories || []).map((c) => c.name).concat((j.levels || []).map((l) => l.name)),
+      summary: snippet(j.contents), posted: day(j.publication_date),
     }));
   },
 

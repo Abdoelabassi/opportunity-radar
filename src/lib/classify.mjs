@@ -15,21 +15,21 @@ export const TYPES = ['postdoc', 'phd', 'master', 'fellowship', 'job', 'internsh
 
 export function typeFromTitle(title = '') {
   const t = title.toLowerCase();
-  if (/\b(intern(ship)?|summer student|traineeship)\b/.test(t)) return 'internship';
-  if (/\b(fellowship|scholarship|bursary)\b/.test(t)) return 'fellowship';
+  if (/\b(intern(ship)?|summer student|traineeship|stage|stagiaire|pfe)\b/.test(t)) return 'internship';
+  if (/\b(fellowship|scholarship|bursary|bourse)\b/.test(t)) return 'fellowship';
   if (/post-?doc|postdoctoral|research associate|research fellow\b|research assistant professor/.test(t)) return 'postdoc';
-  if (/\bph\.? ?d\b|doctoral (student|candidate|position|researcher)|studentship|doktorand|doctorant|th[eè]se/.test(t)) return 'phd';
+  if (/\bph\.? ?d\b|doctoral (student|candidate|position|researcher)|studentship|doktorand|doctorant|doctorat|th[eè]se/.test(t)) return 'phd';
   if (/\bmaster'?s?\b|\bm\.?sc\b/.test(t)) return 'master';
   return 'job';
 }
 
 export function isTeaching(title = '') {
-  return /\b(lecturer|teacher|teaching|instructor|tutor|professor of practice|educator)\b/i.test(title);
+  return /\b(lecturer|teacher|teaching|instructor|tutor|professor of practice|educator|enseignant|enseignante|professeur|formateur|formatrice)\b/i.test(title);
 }
 
 // Keeps general job boards to things that fit a physics PhD with ML skills.
 export function isRelevant(text = '') {
-  return /(data scien|machine learning|\bml\b|deep learning|\bai\b|artificial intelligence|physic|research scien|quantitative|quant\b|data analy|statistic|python|scientific comput|simulation|computer vision|nlp|llm|teacher|tutor|lecturer|stem)/i.test(text);
+  return /(data scien|machine learning|\bml\b|deep learning|\bai\b|artificial intelligence|physic|research scien|quantitative|quant\b|data analy|statistic|python|scientific comput|simulation|computer vision|nlp|llm|teacher|tutor|lecturer|stem|donn[ée]es|informatique|ing[ée]nieur|enseignant|professeur|formateur|physique|math[ée]matique|chercheur|recherche|doctorat|analyste|statisticien|intelligence artificielle|d[ée]veloppeur|\bia\b)/i.test(text);
 }
 
 export function stripHtml(html = '') {
@@ -87,4 +87,17 @@ export function fromInspire(hit) {
     summary: snippet(md.description),
     source: 'inspire',
   };
+}
+
+// Moroccan cities the user follows; matched in title, region, tags and summary.
+export const CITIES = {
+  Rabat: /\brabat\b|t[ée]mara|agdal|hay riad/i,
+  'Salé': /\bsal[ée]\b|technopolis/i,
+  'Kénitra': /k[ée]nitra/i,
+  Casablanca: /casablanca|\bcasa\b|mohammedia|bouskoura|nouaceur/i,
+  Tanger: /tanger|tangier|tetouan|t[ée]touan/i,
+};
+
+export function cityOf(text = '') {
+  return Object.keys(CITIES).filter((c) => CITIES[c].test(text));
 }
