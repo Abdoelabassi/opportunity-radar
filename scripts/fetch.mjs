@@ -35,10 +35,16 @@ async function getText(src) {
 async function getJooble(src) {
   const key = process.env.JOOBLE_API_KEY;
   if (!key || FIXTURES) throw Object.assign(new Error('no JOOBLE_API_KEY secret yet'), { skip: true });
+  // Free keys have a small request budget, so query once a day (06:00 UTC run)
+  // and reuse the previous results in between.
+  const now = new Date();
+  if (!process.env.JOOBLE_FORCE && !(now.getUTCHours() === 6 && now.getUTCMinutes() < 30)) {
+    throw Object.assign(new Error('refreshed once a day'), { keep: true });
+  }
   const jobs = [];
   for (const location of src.locations) {
-    for (const keywords of src.keywords) {
-      const res = await fetch(`https://jooble.org/api/${key}`, {
+    for (const keywords of [src.keywords.join(', ')]) {
+      const res = await fetch(`${src.endpoint}${key}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'User-Agent': UA },
         body: JSON.stringify({ keywords, location }),
@@ -209,6 +215,12 @@ async function main() {
       all.push(...items);
       status.push({ id: src.id, name: src.name, url: src.url, ok: true, count: items.length, raw, ms: Date.now() - t0 });
     } catch (err) {
+      if (err.keep) {
+        const kept = [...prev.values()].filter((i) => i.source === src.id);
+        all.push(...kept);
+        status.push({ id: src.id, name: src.name, url: '', ok: true, count: kept.length, note: err.message });
+        return;
+      }
       if (err.skip) {
         status.push({ id: src.id, name: src.name, url: '', ok: true, count: 0, note: err.message });
         return;

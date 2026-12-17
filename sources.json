@@ -127,8 +127,10 @@
         "data",
         "enseignant",
         "ing\u00e9nieur",
-        "physique"
-      ]
+        "physique",
+        "professeur"
+      ],
+      "endpoint": "https://ma.jooble.org/api/"
     }
   ]
 }
