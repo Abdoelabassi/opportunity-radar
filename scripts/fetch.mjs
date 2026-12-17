@@ -35,20 +35,23 @@ async function getText(src) {
 async function getJooble(src) {
   const key = process.env.JOOBLE_API_KEY;
   if (!key || FIXTURES) throw Object.assign(new Error('no JOOBLE_API_KEY secret yet'), { skip: true });
-  // Free keys have a small request budget, so query once a day (06:00 UTC run)
-  // and reuse the previous results in between.
+  // The key allows 100 requests a day; one request per city every 3 hours
+  // uses 40. Results are reused in between.
   const now = new Date();
-  if (!process.env.JOOBLE_FORCE && !(now.getUTCHours() === 6 && now.getUTCMinutes() < 30)) {
-    throw Object.assign(new Error('refreshed once a day'), { keep: true });
+  if (!process.env.JOOBLE_FORCE && !(now.getUTCHours() % 3 === 0 && now.getUTCMinutes() < 30)) {
+    throw Object.assign(new Error('refreshed every 3 hours'), { keep: true });
   }
   const jobs = [];
   for (const location of src.locations) {
     for (const keywords of [src.keywords.join(', ')]) {
-      const res = await fetch(`${src.endpoint}${key}`, {
+      const opts = {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'User-Agent': UA },
         body: JSON.stringify({ keywords, location }),
-      });
+      };
+      // Keys are issued per Jooble country site; try Morocco's, then the main one.
+      let res = await fetch(`${src.endpoint}${key}`, opts);
+      if (!res.ok) res = await fetch(`https://jooble.org/api/${key}`, opts);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
       for (const j of data.jobs || []) jobs.push({ ...j, _loc: location });
