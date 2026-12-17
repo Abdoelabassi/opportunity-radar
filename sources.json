@@ -1,0 +1,64 @@
+{
+  "_comment": "Each source is fetched independently; a failing source never blocks the others. Add feeds here. kind: inspire | rss | remotive | arbeitnow | remoteok | himalayas | greenhouse",
+  "sources": [
+    {
+      "id": "inspire",
+      "name": "INSPIRE-HEP Jobs (worldwide HEP, astro, nuclear)",
+      "kind": "inspire",
+      "url": "https://inspirehep.net/api/jobs?sort=mostrecent&size=250&q=status:open",
+      "field": "physics"
+    },
+    { "id": "uk-nottingham", "name": "Univ. of Nottingham - Physics & Astronomy", "kind": "rss", "url": "https://jobs.nottingham.ac.uk/rss/rss.aspx?cat=603", "field": "physics", "region": "Europe (UK)" },
+    { "id": "uk-bath", "name": "Univ. of Bath - Physics", "kind": "rss", "url": "https://www.bath.ac.uk/jobs/rss/rss.aspx?cat=377", "field": "physics", "region": "Europe (UK)" },
+    { "id": "uk-lancaster", "name": "Lancaster Univ. - Physics", "kind": "rss", "url": "https://hr-jobs.lancs.ac.uk/rss/rss.aspx?cat=288", "field": "physics", "region": "Europe (UK)" },
+    { "id": "uk-leeds", "name": "Univ. of Leeds - Physics & Astronomy", "kind": "rss", "url": "https://jobs.leeds.ac.uk/rss/rss.aspx?cat=750", "field": "physics", "region": "Europe (UK)" },
+    { "id": "uk-surrey", "name": "Univ. of Surrey - Physics", "kind": "rss", "url": "https://jobs.surrey.ac.uk/rss/rss.aspx?cat=499", "field": "physics", "region": "Europe (UK)" },
+    { "id": "uk-soton", "name": "Univ. of Southampton - Physics & Astronomy", "kind": "rss", "url": "https://jobs.soton.ac.uk/rss/rss.aspx?cat=1062", "field": "physics", "region": "Europe (UK)" },
+    {
+      "id": "remotive-data",
+      "name": "Remotive - remote data / ML jobs",
+      "kind": "remotive",
+      "url": "https://remotive.com/api/remote-jobs?category=data",
+      "field": "data"
+    },
+    {
+      "id": "remotive-physics",
+      "name": "Remotive - search 'physics'",
+      "kind": "remotive",
+      "url": "https://remotive.com/api/remote-jobs?search=physics",
+      "field": "data"
+    },
+    {
+      "id": "arbeitnow",
+      "name": "Arbeitnow - Europe jobs (filtered to data/ML/physics/teaching)",
+      "kind": "arbeitnow",
+      "url": "https://www.arbeitnow.com/api/job-board-api",
+      "field": "data",
+      "filter": true
+    },
+    {
+      "id": "remoteok",
+      "name": "Remote OK - remote jobs (filtered)",
+      "kind": "remoteok",
+      "url": "https://remoteok.com/api",
+      "field": "data",
+      "filter": true
+    },
+    {
+      "id": "himalayas",
+      "name": "Himalayas - remote jobs (filtered)",
+      "kind": "himalayas",
+      "url": "https://himalayas.app/jobs/api?limit=100",
+      "field": "data",
+      "filter": true
+    },
+    {
+      "id": "alignerr",
+      "name": "Alignerr - AI training contracts (physics/STEM)",
+      "kind": "greenhouse",
+      "url": "https://boards-api.greenhouse.io/v1/boards/alignerr/jobs",
+      "field": "data",
+      "filter": true
+    }
+  ]
+}

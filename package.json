@@ -1,0 +1,17 @@
+{
+  "name": "opportunity-radar",
+  "version": "1.0.0",
+  "scripts": {
+    "fetch": "node scripts/fetch.mjs",
+    "fetch:test": "node scripts/fetch.mjs --fixtures",
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview"
+  },
+  "dependencies": {
+    "astro": "^7.5.2",
+    "fast-xml-parser": "^5.12.1"
+  },
+  "private": true,
+  "type": "module"
+}

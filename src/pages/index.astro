@@ -1,0 +1,283 @@
+---
+const base = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL : import.meta.env.BASE_URL + '/';
+---
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Opportunity Radar - postdocs, PhDs, fellowships & jobs</title>
+  <meta name="description" content="Live tracker of postdoc, PhD, master's, fellowship and job openings in physics, data science and teaching." />
+  <link rel="icon" href={`${base}favicon.svg`} type="image/svg+xml" />
+</head>
+<body data-base={base}>
+  <header class="top">
+    <div class="wrap">
+      <div class="brand">
+        <span class="dot" aria-hidden="true"></span>
+        <div>
+          <h1>Opportunity Radar</h1>
+          <p class="sub" id="meta">Loading…</p>
+        </div>
+      </div>
+      <input id="q" type="search" placeholder="Search title, institution, keyword…" aria-label="Search" />
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="filters" aria-label="Filters">
+      <div class="chips" id="types" role="group" aria-label="Type"></div>
+      <div class="chips" id="fields" role="group" aria-label="Field"></div>
+      <div class="row">
+        <select id="region" aria-label="Region"><option value="">All regions</option></select>
+        <select id="sort" aria-label="Sort">
+          <option value="new">Newest first</option>
+          <option value="deadline">Deadline soonest</option>
+        </select>
+        <label class="toggle"><input type="checkbox" id="onlyNew" /> New since last visit</label>
+        <label class="toggle"><input type="checkbox" id="onlySaved" /> Saved ★</label>
+      </div>
+    </section>
+
+    <p class="count" id="count"></p>
+    <ul class="list" id="list"></ul>
+    <button id="more" class="more" hidden>Show more</button>
+
+    <details class="status">
+      <summary>Sources &amp; status</summary>
+      <p class="muted">The server refreshes every 30 minutes; INSPIRE is re-checked live every 2 minutes while this page is open. Sources that fail keep their last good results.</p>
+      <ul id="sources"></ul>
+    </details>
+  </main>
+
+  <footer class="wrap muted">Built from public feeds and APIs. Always check the original ad for eligibility and deadlines.</footer>
+
+  <script>
+    import { fromInspire, TYPES } from '../lib/classify.mjs';
+
+    const base = document.body.dataset.base;
+    const $ = (id) => document.getElementById(id);
+    const store = {
+      get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
+      set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+    };
+
+    const TYPE_LABELS = { postdoc: 'Postdoc', phd: 'PhD', master: "Master's", fellowship: 'Fellowship', job: 'Job', internship: 'Internship' };
+    const FIELD_LABELS = { physics: 'Physics', data: 'Data / AI', teaching: 'Teaching' };
+
+    const lastVisit = store.get('or:lastVisit', null);
+    const state = {
+      items: new Map(),
+      types: new Set(store.get('or:types', [])),
+      fields: new Set(store.get('or:fields', [])),
+      saved: new Set(store.get('or:saved', [])),
+      shown: 60,
+    };
+    window.addEventListener('beforeunload', () => store.set('or:lastVisit', new Date().toISOString()));
+
+    function chips(el, labels, set, key) {
+      el.innerHTML = '';
+      for (const [k, label] of Object.entries(labels)) {
+        const b = document.createElement('button');
+        b.className = 'chip' + (set.has(k) ? ' on' : '');
+        b.dataset.k = k;
+        b.textContent = label;
+        b.setAttribute('aria-pressed', set.has(k));
+        b.onclick = () => {
+          set.has(k) ? set.delete(k) : set.add(k);
+          store.set(key, [...set]);
+          state.shown = 60;
+          render();
+        };
+        el.appendChild(b);
+      }
+    }
+
+    function daysLeft(d) {
+      if (!d) return null;
+      return Math.ceil((new Date(d + 'T23:59:59Z') - Date.now()) / 864e5);
+    }
+
+    function isNew(i) {
+      return lastVisit && i.firstSeen && i.firstSeen > lastVisit;
+    }
+
+    function matches(i) {
+      if (state.types.size && !state.types.has(i.type)) return false;
+      if (state.fields.size && !state.fields.has(i.field)) return false;
+      const r = $('region').value;
+      if (r && !(i.region || '').includes(r)) return false;
+      if ($('onlyNew').checked && !isNew(i)) return false;
+      if ($('onlySaved').checked && !state.saved.has(i.id)) return false;
+      const q = $('q').value.trim().toLowerCase();
+      if (q) {
+        const hay = `${i.title} ${i.org} ${i.region} ${i.summary} ${(i.tags || []).join(' ')}`.toLowerCase();
+        if (!q.split(/\s+/).every((w) => hay.includes(w))) return false;
+      }
+      return true;
+    }
+
+    function esc(s) {
+      return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    function card(i) {
+      const dl = daysLeft(i.deadline);
+      const dlTxt = dl === null ? '' : dl < 0 ? 'closed' : dl === 0 ? 'closes today' : `${dl} day${dl === 1 ? '' : 's'} left`;
+      const urgent = dl !== null && dl <= 14;
+      const saved = state.saved.has(i.id);
+      return `<li class="card">
+        <div class="head">
+          <span class="badge t-${esc(i.type)}">${esc(TYPE_LABELS[i.type] || i.type)}</span>
+          ${isNew(i) ? '<span class="badge new">NEW</span>' : ''}
+          <button class="star${saved ? ' on' : ''}" data-id="${esc(i.id)}" aria-label="${saved ? 'Unsave' : 'Save'}">${saved ? '★' : '☆'}</button>
+        </div>
+        <a class="title" href="${esc(i.url)}" target="_blank" rel="noopener">${esc(i.title)}</a>
+        <p class="org">${esc(i.org)}${i.region ? ` · <span class="muted">${esc(i.region)}</span>` : ''}</p>
+        ${i.summary ? `<p class="sum">${esc(i.summary)}</p>` : ''}
+        <p class="foot">
+          ${i.deadline ? `<span class="dl${urgent ? ' urgent' : ''}">Deadline ${esc(i.deadline)} · ${dlTxt}</span>` : '<span class="muted">No deadline listed</span>'}
+          ${i.applyUrl ? `<a href="${esc(i.applyUrl)}" target="_blank" rel="noopener">Apply page ↗</a>` : ''}
+          <span class="muted src">${esc(i.source)}</span>
+        </p>
+      </li>`;
+    }
+
+    function render() {
+      chips($('types'), TYPE_LABELS, state.types, 'or:types');
+      chips($('fields'), FIELD_LABELS, state.fields, 'or:fields');
+      let rows = [...state.items.values()].filter(matches);
+      if ($('sort').value === 'deadline') {
+        rows.sort((a, b) => (a.deadline || '9999') .localeCompare(b.deadline || '9999'));
+      } else {
+        rows.sort((a, b) => (b.firstSeen || b.posted || '').localeCompare(a.firstSeen || a.posted || ''));
+      }
+      const newCount = rows.filter(isNew).length;
+      $('count').textContent = `${rows.length} opportunities${newCount ? ` · ${newCount} new since your last visit` : ''}`;
+      $('list').innerHTML = rows.slice(0, state.shown).map(card).join('') || '<li class="empty">Nothing matches these filters.</li>';
+      $('more').hidden = rows.length <= state.shown;
+    }
+
+    function fillRegions() {
+      const set = new Set();
+      for (const i of state.items.values()) {
+        for (const r of (i.region || '').split(/,\s*/)) {
+          const top = r.replace(/\s*\(.*$/, '').trim();
+          if (top) set.add(top);
+        }
+      }
+      const sel = $('region');
+      const cur = sel.value;
+      sel.innerHTML = '<option value="">All regions</option>' + [...set].sort().map((r) => `<option>${esc(r)}</option>`).join('');
+      sel.value = cur;
+    }
+
+    function merge(list) {
+      for (const i of list) {
+        const old = state.items.get(i.id);
+        state.items.set(i.id, { ...i, firstSeen: old?.firstSeen || i.firstSeen || new Date().toISOString() });
+      }
+    }
+
+    async function loadServer() {
+      const [data, status] = await Promise.all([
+        fetch(`${base}data/opportunities.json`, { cache: 'no-store' }).then((r) => r.json()),
+        fetch(`${base}data/status.json`, { cache: 'no-store' }).then((r) => r.json()).catch(() => null),
+      ]);
+      merge(data.items);
+      const when = new Date(data.updated);
+      $('meta').textContent = `${data.count} open positions · server refresh ${when.toLocaleString()}`;
+      if (status) {
+        $('sources').innerHTML = status.sources.map((s) =>
+          `<li><span class="${s.ok ? 'ok' : 'err'}">${s.ok ? '●' : '●'}</span> ${esc(s.name)} — ${s.count}${s.ok ? '' : ` <span class="muted">(${esc(s.error || 'failed')}; showing last good results)</span>`}</li>`).join('');
+      }
+    }
+
+    async function liveInspire() {
+      try {
+        const r = await fetch('https://inspirehep.net/api/jobs?sort=mostrecent&size=50&q=status:open');
+        if (!r.ok) return;
+        const d = await r.json();
+        merge((d.hits?.hits || []).map(fromInspire));
+        fillRegions();
+        render();
+      } catch { /* browser may block cross-site requests; server data still shows */ }
+    }
+
+    ['q', 'region', 'sort', 'onlyNew', 'onlySaved'].forEach((id) => $(id).addEventListener('input', () => { state.shown = 60; render(); }));
+    $('more').onclick = () => { state.shown += 60; render(); };
+    $('list').addEventListener('click', (e) => {
+      const b = e.target.closest('.star');
+      if (!b) return;
+      const id = b.dataset.id;
+      state.saved.has(id) ? state.saved.delete(id) : state.saved.add(id);
+      store.set('or:saved', [...state.saved]);
+      render();
+    });
+
+    loadServer()
+      .then(() => { fillRegions(); render(); liveInspire(); })
+      .catch(() => { $('meta').textContent = 'Could not load data yet — the first refresh may still be running.'; });
+    setInterval(liveInspire, 2 * 60 * 1000);
+    setInterval(() => loadServer().then(() => { fillRegions(); render(); }).catch(() => {}), 5 * 60 * 1000);
+    void TYPES;
+  </script>
+
+  <style is:global>
+    :root {
+      --bg: #f7f7f5; --card: #fff; --ink: #1d1d1f; --muted: #6b6b70; --line: #e4e4e0;
+      --accent: #4b50c8; --accent-soft: #ecedfb; --urgent: #c0392b; --ok: #2e8b57;
+      color-scheme: light dark;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg: #121214; --card: #1c1c1f; --ink: #ececef; --muted: #9a9aa2; --line: #2c2c31; --accent: #8e92ff; --accent-soft: #24254a; --urgent: #ff7a6b; }
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    .wrap { max-width: 920px; margin: 0 auto; padding: 0 16px; }
+    .top { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); padding: 12px 0; }
+    .top .wrap { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+    .brand { display: flex; gap: 10px; align-items: center; }
+    .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 0 var(--accent); animation: ping 2.4s infinite; }
+    @keyframes ping { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 60%, transparent); } 100% { box-shadow: 0 0 0 12px transparent; } }
+    h1 { font-size: 18px; margin: 0; }
+    .sub { margin: 0; font-size: 12px; color: var(--muted); }
+    #q { flex: 1 1 260px; max-width: 420px; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font: inherit; }
+    .filters { padding: 14px 0 4px; display: grid; gap: 8px; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip { border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 999px; padding: 5px 12px; font: inherit; font-size: 13px; cursor: pointer; }
+    .chip.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    select { padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font: inherit; font-size: 13px; }
+    .toggle { font-size: 13px; color: var(--muted); display: flex; gap: 4px; align-items: center; }
+    .count { font-size: 13px; color: var(--muted); margin: 10px 0; }
+    .list { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+    .head { display: flex; gap: 6px; align-items: center; }
+    .badge { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .03em; padding: 2px 8px; border-radius: 6px; background: var(--accent-soft); color: var(--accent); }
+    .badge.new { background: #e8f6ee; color: var(--ok); }
+    .t-phd, .t-master { background: #fdf1e4; color: #b4660f; }
+    .t-fellowship { background: #f3e9fb; color: #7d3cb5; }
+    .t-job, .t-internship { background: #e9f2fb; color: #1f6fb2; }
+    @media (prefers-color-scheme: dark) { .t-phd, .t-master, .t-fellowship, .t-job, .t-internship, .badge.new { background: var(--accent-soft); } }
+    .star { margin-left: auto; background: none; border: 0; font-size: 20px; line-height: 1; cursor: pointer; color: var(--muted); }
+    .star.on { color: #e0a800; }
+    .title { display: block; margin-top: 6px; font-weight: 600; color: var(--ink); text-decoration: none; }
+    .title:hover { color: var(--accent); }
+    .org { margin: 2px 0 0; font-size: 13px; }
+    .sum { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
+    .foot { margin: 8px 0 0; font-size: 12px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+    .foot a { color: var(--accent); }
+    .dl.urgent { color: var(--urgent); font-weight: 600; }
+    .src { margin-left: auto; }
+    .muted { color: var(--muted); }
+    .more { display: block; margin: 14px auto; padding: 8px 18px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font: inherit; cursor: pointer; }
+    .empty { text-align: center; color: var(--muted); padding: 30px; }
+    .status { margin: 24px 0; font-size: 13px; }
+    .status summary { cursor: pointer; color: var(--muted); }
+    .status ul { padding-left: 18px; }
+    .ok { color: var(--ok); } .err { color: var(--urgent); }
+    footer { font-size: 12px; padding: 16px; text-align: center; }
+  </style>
+</body>
+</html>

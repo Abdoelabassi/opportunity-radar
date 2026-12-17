@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="ISO-8859-1" ?><rss version="2.0"><channel><title>Jobs at Lancaster University | Physics</title><link>x</link>
+<item><title><![CDATA[TEST Postdoctoral Research Associate in Mathematical Physics (1286-26)]]></title><link>https://hr-jobs.lancs.ac.uk/rss/click.aspx?ref=TEST1</link><guid>https://hr-jobs.lancs.ac.uk/rss/click.aspx?ref=TEST1</guid><description><![CDATA[<p>TEST FIXTURE description.</p><p>Closing Date: 15 Jan 2027<br /></p>]]></description><pubDate>Sun, 22 Nov 2026 00:00:00 GMT</pubDate></item>
+<item><title><![CDATA[TEST Lecturer in Physics (L1)]]></title><link>https://hr-jobs.lancs.ac.uk/rss/click.aspx?ref=TEST2</link><guid>TEST2</guid><description><![CDATA[Teaching post. Closing Date: 06 Feb 2027]]></description><pubDate>Mon, 14 Dec 2026 00:00:00 GMT</pubDate></item>
+</channel></rss>
