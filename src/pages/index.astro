@@ -180,7 +180,9 @@ const base = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL :
       }
       const newCount = rows.filter(isNew).length;
       $('count').textContent = `${rows.length} opportunities${newCount ? ` · ${newCount} new since your last visit` : ''}`;
-      $('list').innerHTML = rows.slice(0, state.shown).map(card).join('') || '<li class="empty">Nothing matches these filters.</li>';
+      $('list').innerHTML = rows.slice(0, state.shown).map(card).join('') || (([...state.places].some((p) => p !== 'remote'))
+        ? '<li class="empty">No Moroccan listings in the tracker yet: they arrive once the Jooble key is added (see Sources &amp; status). Meanwhile, use the Indeed / LinkedIn links above.</li>'
+        : '<li class="empty">Nothing matches these filters.</li>');
       $('more').hidden = rows.length <= state.shown;
     }
 
