@@ -40,6 +40,7 @@ const base = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL :
       </div>
     </section>
 
+    <p class="elsewhere" id="elsewhere"></p>
     <p class="count" id="count"></p>
     <ul class="list" id="list"></ul>
     <button id="more" class="more" hidden>Show more</button>
@@ -153,7 +154,21 @@ const base = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL :
       </li>`;
     }
 
+    function renderElsewhere() {
+      const q = $('q').value.trim() || 'data';
+      const cities = [...state.places].filter((p) => !['remote', 'morocco'].includes(p));
+      const locs = cities.length ? cities : (state.places.has('morocco') ? ['Maroc'] : []);
+      if (!locs.length) { $('elsewhere').innerHTML = ''; return; }
+      const e = encodeURIComponent;
+      $('elsewhere').innerHTML = 'Also search “' + esc(q) + '” on: ' + locs.map((l) => {
+        const city = l === 'Maroc' ? 'Morocco' : l;
+        return `<a target="_blank" rel="noopener" href="https://ma.indeed.com/jobs?q=${e(q)}&l=${e(l)}">Indeed ${esc(city)}</a>`
+          + ` · <a target="_blank" rel="noopener" href="https://www.linkedin.com/jobs/search/?keywords=${e(q)}&location=${e(city + (l === 'Maroc' ? '' : ', Morocco'))}">LinkedIn ${esc(city)}</a>`;
+      }).join(' · ');
+    }
+
     function render() {
+      renderElsewhere();
       chips($('types'), TYPE_LABELS, state.types, 'or:types');
       chips($('fields'), FIELD_LABELS, state.fields, 'or:fields');
       chips($('places'), PLACE_LABELS, state.places, 'or:places');
@@ -261,6 +276,8 @@ const base = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL :
     .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
     select { padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font: inherit; font-size: 13px; }
     .toggle { font-size: 13px; color: var(--muted); display: flex; gap: 4px; align-items: center; }
+    .elsewhere { font-size: 13px; margin: 10px 0 0; }
+    .elsewhere a { color: var(--accent); }
     .count { font-size: 13px; color: var(--muted); margin: 10px 0; }
     .list { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
     .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
