@@ -15,6 +15,7 @@ const UA = 'opportunity-radar/1.0 (personal job tracker; GitHub Pages)';
 const xml = new XMLParser({ ignoreAttributes: false, cdataPropName: false, trimValues: true });
 
 async function getText(src) {
+  if (src.kind === 'jooble') return getJooble(src);
   if (FIXTURES) {
     return readFile(new URL(`./fixtures/${src.id}.txt`, import.meta.url), 'utf8');
   }
@@ -27,6 +28,27 @@ async function getText(src) {
   } finally {
     clearTimeout(timer);
   }
+}
+
+// Jooble (covers Morocco) needs a free API key, stored as the JOOBLE_API_KEY
+// repository secret. Without it the source is skipped, not marked as failed.
+async function getJooble(src) {
+  const key = process.env.JOOBLE_API_KEY;
+  if (!key || FIXTURES) throw Object.assign(new Error('no JOOBLE_API_KEY secret yet'), { skip: true });
+  const jobs = [];
+  for (const location of src.locations) {
+    for (const keywords of src.keywords) {
+      const res = await fetch(`https://jooble.org/api/${key}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'User-Agent': UA },
+        body: JSON.stringify({ keywords, location }),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      for (const j of data.jobs || []) jobs.push({ ...j, _loc: location });
+    }
+  }
+  return JSON.stringify({ jobs });
 }
 
 const str = (v) => (v == null ? '' : typeof v === 'object' ? (v['#text'] ?? '') : String(v));
@@ -119,6 +141,14 @@ const parsers = {
     }));
   },
 
+  jooble(src, text) {
+    const data = JSON.parse(text);
+    return (data.jobs || []).map((j) => make(src, {
+      key: j.id || j.link, title: j.title, org: j.company, region: `${j.location || j._loc}, Morocco`,
+      url: j.link, tags: [j.type].filter(Boolean), summary: snippet(j.snippet), posted: day(j.updated),
+    }));
+  },
+
   jobicy(src, text) {
     const data = JSON.parse(text);
     return (data.jobs || []).map((j) => make(src, {
@@ -179,6 +209,10 @@ async function main() {
       all.push(...items);
       status.push({ id: src.id, name: src.name, url: src.url, ok: true, count: items.length, raw, ms: Date.now() - t0 });
     } catch (err) {
+      if (err.skip) {
+        status.push({ id: src.id, name: src.name, url: '', ok: true, count: 0, note: err.message });
+        return;
+      }
       // Reuse yesterday's records for this source so one outage doesn't empty it.
       const kept = [...prev.values()].filter((i) => i.source === src.id);
       all.push(...kept);

@@ -200,7 +200,7 @@ const base = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL :
       $('meta').textContent = `${data.count} open positions · server refresh ${when.toLocaleString()}`;
       if (status) {
         $('sources').innerHTML = status.sources.map((s) =>
-          `<li><span class="${s.ok ? 'ok' : 'err'}">${s.ok ? '●' : '●'}</span> ${esc(s.name)} — ${s.count}${s.ok ? '' : ` <span class="muted">(${esc(s.error || 'failed')}; showing last good results)</span>`}</li>`).join('');
+          `<li><span class="${s.ok ? 'ok' : 'err'}">${s.ok ? '●' : '●'}</span> ${esc(s.name)} — ${s.count}${s.note ? ` <span class="muted">(${esc(s.note)})</span>` : ''}${s.ok ? '' : ` <span class="muted">(${esc(s.error || 'failed')}; showing last good results)</span>`}</li>`).join('');
       }
     }
 

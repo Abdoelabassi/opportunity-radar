@@ -102,21 +102,33 @@
       "filter": true
     },
     {
-      "id": "dreamjob",
-      "name": "Dreamjob.ma - Morocco jobs (filtered)",
-      "kind": "rss",
-      "url": "https://www.dreamjob.ma/feed/",
-      "field": "data",
-      "region": "Morocco",
-      "filter": true
-    },
-    {
       "id": "jobicy",
       "name": "Jobicy - remote jobs worldwide (filtered)",
       "kind": "jobicy",
       "url": "https://jobicy.com/api/v2/remote-jobs?count=100",
       "field": "data",
       "filter": true
+    },
+    {
+      "id": "jooble-morocco",
+      "name": "Jooble - Morocco: Rabat, Sal\u00e9, K\u00e9nitra, Casablanca, Tanger",
+      "kind": "jooble",
+      "url": "https://jooble.org/api/",
+      "field": "data",
+      "filter": true,
+      "locations": [
+        "Rabat",
+        "Sal\u00e9",
+        "K\u00e9nitra",
+        "Casablanca",
+        "Tanger"
+      ],
+      "keywords": [
+        "data",
+        "enseignant",
+        "ing\u00e9nieur",
+        "physique"
+      ]
     }
   ]
 }
