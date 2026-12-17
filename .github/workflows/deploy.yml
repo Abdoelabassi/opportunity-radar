@@ -30,6 +30,7 @@ jobs:
         run: node scripts/fetch.mjs
         env:
           JOOBLE_API_KEY: ${{ secrets.JOOBLE_API_KEY }}
+          JOOBLE_FORCE: ${{ github.event_name == 'workflow_dispatch' && '1' || '' }}
           PAGES_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
       - name: Build site
         run: npm run build
