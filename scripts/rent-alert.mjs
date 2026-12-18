@@ -13,22 +13,15 @@ const APIKEY = (process.env.CALLMEBOT_APIKEY || '').trim();
 const TEST = !!process.env.RENT_TEST;
 
 const enc = encodeURI;
+const MUB = ['immobilier-a-louer', 'immobilier-a-louer:prmn:700:prmx:3000', 'appartements-a-louer:prmn:700:prmx:3000'];
 const SOURCES = [
-  // Avito: newest first by default
-  ...[['rabat', 'Rabat'], ['salé', 'Salé'], ['temara', 'Temara']].flatMap(([slug, city]) => [
-    { site: 'avito', city, url: enc(`https://www.avito.ma/fr/${slug}/appartements-à_louer`) },
-    { site: 'avito', city, url: enc(`https://www.avito.ma/fr/${slug}/appartements-à_louer?o=2`) },
-    { site: 'avito', city, url: enc(`https://www.avito.ma/fr/${slug}/colocations`) },
-  ]),
-  ...[['rabat', 'Rabat'], ['sal%C3%A9', 'Salé'], ['sale-', 'Salé'], ['temara', 'Temara']].flatMap(([slug, city]) => [
-    { site: 'mubawab', city, url: `https://www.mubawab.ma/fr/ct/${slug}/immobilier-a-louer` },
-  ]),
-  { site: 'mubawab', city: 'Salé', url: 'https://www.mubawab.ma/fr/st/sale/immobilier-a-louer' },
-  ...[['rabat-t590', 'Rabat'], ['sale-t592', 'Salé'], ['temara-t605', 'Temara']].flatMap(([slug, city]) => [
-    { site: 'marocannonces', city, url: `https://www.marocannonces.com/maroc/location-immobilier-b305-${slug.split('-')[1]}.html` },
-    { site: 'marocannonces', city, url: `https://www.marocannonces.com/maroc/${slug}.html` },
-  ]),
-  { site: 'marocannonces', city: 'Rabat', url: 'https://www.marocannonces.com/categorie/305/Location-immobilier.html' },
+  // Avito blocks GitHub's servers (Cloudflare challenge); kept so it starts working if that changes
+  ...[['rabat', 'Rabat'], ['salé', 'Salé'], ['temara', 'Temara']].map(([slug, city]) =>
+    ({ site: 'avito', city, url: enc(`https://www.avito.ma/fr/${slug}/appartements-à_louer`) })),
+  ...[['rabat', 'Rabat'], ['sal%C3%A9', 'Salé'], ['temara', 'Temara']].flatMap(([slug, city]) =>
+    MUB.map((q) => ({ site: 'mubawab', city, url: `https://www.mubawab.ma/fr/ct/${slug}/${q}` }))),
+  ...[['t590', 'Rabat'], ['t592', 'Salé'], ['t605', 'Temara']].flatMap(([t, city]) => [1, 2].map((p) =>
+    ({ site: 'marocannonces', city, url: `https://www.marocannonces.com/maroc/location-immobilier-b305-${t}.html?pge=${p}` }))),
 ];
 
 const HEADERS = {
@@ -53,35 +46,50 @@ function slugTitle(url) {
   return last.replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
+const num = (x) => { const n = Number(String(x).replace(/[^\d]/g, '')); return n || null; };
+const grab = (re, t) => (t.match(re) || [])[1];
+
 function parse(html, src) {
-  const out = new Map();
-  const re = src.site === 'marocannonces'
-    ? /(?:https?:\/\/www\.marocannonces\.com)?\/categorie\/3\d\d\/Location-immobilier\/[^"'\s<>]*?annonce\/(\d{5,})\/[^"'\s<>]+?\.html/g
-    : src.site === 'avito'
-    ? /(?:https?:\/\/www\.avito\.ma)?\/fr\/[^"'\s<>]+?_(\d{6,})\.htm/g
-    : /(?:https?:\/\/www\.mubawab\.ma)?\/fr\/a\/(\d{5,})\/[^"'\s<>]*/g;
-  const host = { avito: 'https://www.avito.ma', mubawab: 'https://www.mubawab.ma', marocannonces: 'https://www.marocannonces.com' }[src.site];
-  let m;
-  while ((m = re.exec(html))) {
-    const id = `${src.site}:${m[1]}`;
-    if (out.has(id)) continue;
-    const url = decode(m[0].startsWith('http') ? m[0] : host + m[0]);
-    // the listing card is the HTML right after the link
-    const after = html.slice(m.index, m.index + 2500);
-    const text = strip(after.replace(/^[^>]*>/, ''));
-    const price = priceOf(text);
-    let title = (after.match(/title="([^"]{8,200})"/) || [])[1];
-    title = title ? decode(title) : slugTitle(url);
-    let area = '';
-    if (src.site === 'avito') area = (url.match(/avito\.ma\/fr\/([^/]+)\//) || [])[1] || '';
-    out.set(id, { id, site: src.site, city: src.city, url, title, price, area: decodeURIComponent(area).replace(/_/g, ' '), snippet: text.slice(0, 300) });
+  const out = [];
+  if (src.site === 'mubawab') {
+    for (const c of html.split(/class="row adBoxListing/).slice(1)) {
+      const url = grab(/linkRef="([^"]+)"/, c); if (!url) continue;
+      const id = grab(/\/fr\/a\/(\d+)/, url);
+      const priceTxt = grab(/<bdi[^>]*>([^<]+)<\/bdi>\s*<span class="priceCurrency">/, c);
+      const where = strip(grab(/<span class="adCity[^"]*">([\s\S]*?)<\/span>/, c) || '');
+      const beds = num(grab(/(\d+)\s*Ch\./, c) || '');
+      const m2 = num(grab(/([\d ]+)\s*m²/, strip(c)) || '');
+      const title = decode(grab(/alt="([^"]+)"/, c) || slugTitle(url));
+      out.push({ id: `mubawab:${id}`, site: 'mubawab', city: src.city, url: decode(url), title, price: priceTxt ? num(priceTxt) : null, area: where, beds, m2, kindHint: where });
+    }
+  } else if (src.site === 'marocannonces') {
+    for (const c of html.split(/<article class="listing/).slice(1)) {
+      const href = grab(/href="(categorie\/(\d+)\/[^"]*annonce\/\d+\/[^"]+)"/, c); if (!href) continue;
+      const cat = Number(grab(/categorie\/(\d+)\//, href));
+      if (![321, 323, 324].includes(cat)) continue; // apartments, studios, colocation only
+      const id = grab(/annonce\/(\d+)\//, href);
+      out.push({ id: `marocannonces:${id}`, site: 'marocannonces', city: src.city, url: 'https://www.marocannonces.com/' + encodeURI(decodeURI(decode(href))),
+        title: strip(grab(/<h3>([\s\S]*?)<\/h3>/, c) || slugTitle(href)), price: num(grab(/<strong class="price">([^<]*)</, c) || ''),
+        area: strip(grab(/<span class="location">([\s\S]*?)<\/span>/, c) || ''), kindHint: { 321: 'Appartement', 323: 'Studio', 324: 'Colocation' }[cat] });
+    }
+  } else {
+    const re = /(?:https?:\/\/www\.avito\.ma)?\/fr\/[^"'\s<>]+?_(\d{6,})\.htm/g;
+    const seen = new Set(); let m;
+    while ((m = re.exec(html))) {
+      if (seen.has(m[1])) continue; seen.add(m[1]);
+      const url = decode(m[0].startsWith('http') ? m[0] : 'https://www.avito.ma' + m[0]);
+      const after = html.slice(m.index, m.index + 2500);
+      out.push({ id: `avito:${m[1]}`, site: 'avito', city: src.city, url, title: slugTitle(url), price: priceOf(strip(after.replace(/^[^>]*>/, ''))),
+        area: decodeURIComponent((url.match(/avito\.ma\/fr\/([^/]+)\//) || [])[1] || '').replace(/_/g, ' ') });
+    }
   }
-  return [...out.values()];
+  return out;
 }
 
 const BAD = /\b(villa|bureau|plateau|magasin|local commercial|terrain|entrep[oô]t|par nuit|la nuit|\/ ?nuit|par jour|\/ ?jour|vacances|courte dur[ée]e|journ[ée]e|achat|à vendre|a vendre)\b/i;
-function kindOf(t) {
-  if (/\b(chambre|coloc|colocation|room|lit)\b/i.test(t) && !/\b\d\s*chambres\b/i.test(t)) return 'Room';
+function kindOf(l) {
+  const t = `${l.kindHint || ''} ${l.title}`;
+  if (/\b(coloc|colocation|room)\b/i.test(t) || (/^\s*chambre\b/i.test(t) && !/\b\d\s*chambres\b/i.test(t))) return 'Room';
   if (/\bstudio\b/i.test(t)) return 'Studio';
   return 'Apartment';
 }
@@ -92,8 +100,8 @@ function tooBig(t) {
 
 function keep(l) {
   if (l.price == null || l.price < MIN || l.price > MAX) return false;
-  const t = `${l.title} ${l.url}`;
-  if (BAD.test(t) || tooBig(t)) return false;
+  const t = `${l.kindHint || ''} ${l.title} ${l.url}`;
+  if (BAD.test(t) || tooBig(t) || (l.beds && l.beds > 2)) return false;
   return true;
 }
 
@@ -122,7 +130,7 @@ async function whatsapp(text) {
 function card(l) {
   const msg = `Salam, je suis intéressé par votre annonce "${l.title.slice(0, 70)}" à ${l.price} DH. Est-elle toujours disponible ? Je peux visiter rapidement. Merci.`;
   return [
-    `🏠 ${l.price} DH · ${kindOf(l.title)} · ${l.city}${l.area && l.area.toLowerCase() !== l.city.toLowerCase() ? ' (' + l.area + ')' : ''}`,
+    `🏠 ${l.price} DH · ${kindOf(l)}${l.beds ? ' · ' + l.beds + ' ch.' : ''}${l.m2 ? ' · ' + l.m2 + ' m²' : ''} · ${l.area || l.city} · ${l.site}`,
     l.title.slice(0, 90),
     l.url,
     `✉️ ${msg}`,
@@ -139,7 +147,7 @@ for (const src of SOURCES) {
   const r = await get(src.url);
   const items = r.html ? parse(r.html, src) : [];
   const kept = items.filter(keep);
-  report.sources.push({ url: src.url, status: r.status, bytes: r.html.length, parsed: items.length, withPrice: items.filter((i) => i.price).length, kept: kept.length, error: r.error, sample: items[0] || (r.html ? strip(r.html).slice(0, 400) : '') });
+  report.sources.push({ url: src.url, status: r.status, bytes: r.html.length, count: grab(/id="spanNumItems">(\d+)/, r.html), parsed: items.length, withPrice: items.filter((i) => i.price).length, kept: kept.length, error: r.error, sample: items[0] || (r.html ? strip(r.html).slice(0, 400) : '') });
   for (const l of kept) all.set(l.id, l);
   if (process.env.RENT_DEBUG && r.html) {
     fs.mkdirSync(path.join(OUT_DIR, 'debug'), { recursive: true });
@@ -159,7 +167,7 @@ const sendLog = [];
 const hasKey = !!(PHONE && APIKEY);
 if (hasKey && (!state.welcomed || TEST)) {
   const top = listings.slice(0, 5);
-  const head = `✅ Rent alert is on: Rabat, Salé, Temara · ${MIN}–${MAX} DH.\nI check Avito and Mubawab every ~10 min and send only NEW listings.\n${listings.length} matching listings right now. Cheapest:`;
+  const head = `✅ Rent alert is on: Rabat, Salé, Temara · ${MIN}–${MAX} DH.\nI check Mubawab and MarocAnnonces every ~10 min and send only NEW listings.\n${listings.length} matching listings right now. Cheapest:`;
   sendLog.push(await whatsapp(head));
   for (const l of top) sendLog.push(await whatsapp(card(l)));
   state.welcomed = true;
