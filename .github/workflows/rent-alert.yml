@@ -1,0 +1,55 @@
+name: Rent alert (Rabat, Salé, Temara)
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'   # every 10 minutes (GitHub may delay runs a few minutes)
+  workflow_dispatch:
+    inputs:
+      test:
+        description: 'Send a test digest to WhatsApp now'
+        type: boolean
+        default: false
+  push:
+    branches: [main]
+    paths:
+      - scripts/rent-alert.mjs
+      - .github/workflows/rent-alert.yml
+
+permissions:
+  contents: write
+
+concurrency:
+  group: rent-alert
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Load what was already seen
+        run: |
+          git fetch origin rent-state --depth=1 2>/dev/null && git show origin/rent-state:seen.json > "$RUNNER_TEMP/seen.json" || echo '{}' > "$RUNNER_TEMP/seen.json"
+      - name: Check listings and send WhatsApp alerts
+        run: node scripts/rent-alert.mjs
+        env:
+          STATE_IN: ${{ runner.temp }}/seen.json
+          OUT_DIR: ${{ runner.temp }}/rent-out
+          RENT_MIN: '700'
+          RENT_MAX: '3000'
+          RENT_TEST: ${{ inputs.test && '1' || '' }}
+          CALLMEBOT_PHONE: ${{ secrets.CALLMEBOT_PHONE }}
+          CALLMEBOT_APIKEY: ${{ secrets.CALLMEBOT_APIKEY }}
+      - name: Save state
+        working-directory: ${{ runner.temp }}/rent-out
+        run: |
+          git init -q -b rent-state
+          git config user.name "opportunity-radar-bot"
+          git config user.email "bot@opportunity-radar.invalid"
+          git add -A
+          git commit -qm "rent state $(date -u +%FT%TZ)"
+          git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" rent-state
