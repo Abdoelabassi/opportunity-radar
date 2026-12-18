@@ -20,7 +20,7 @@ const SOURCES = [
     ({ site: 'avito', city, url: enc(`https://www.avito.ma/fr/${slug}/appartements-à_louer`) })),
   ...[['rabat', 'Rabat'], ['sal%C3%A9', 'Salé'], ['temara', 'Temara']].flatMap(([slug, city]) =>
     MUB.map((q) => ({ site: 'mubawab', city, url: `https://www.mubawab.ma/fr/ct/${slug}/${q}` }))),
-  ...[['t590', 'Rabat'], ['t592', 'Salé'], ['t605', 'Temara']].flatMap(([t, city]) => [1, 2].map((p) =>
+  ...[['t590', 'Rabat'], ['t592', 'Salé'], ['t605', 'Temara']].flatMap(([t, city]) => [1].map((p) =>
     ({ site: 'marocannonces', city, url: `https://www.marocannonces.com/maroc/location-immobilier-b305-${t}.html?pge=${p}` }))),
 ];
 
@@ -161,7 +161,10 @@ for (const src of SOURCES) {
 }
 
 const listings = [...all.values()].sort((a, b) => a.price - b.price);
-const fresh = listings.filter((l) => !state.seen[l.id]);
+// a site seen for the first time (or back after being blocked) is recorded silently, so it can't flood you
+state.sites ||= {};
+const fresh = listings.filter((l) => !state.seen[l.id] && state.sites[l.site]);
+for (const l of listings) state.sites[l.site] = true;
 const now = Date.now();
 for (const l of listings) state.seen[l.id] ||= now;
 // forget listings not seen for 45 days
