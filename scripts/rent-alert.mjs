@@ -181,12 +181,12 @@ for (const src of SOURCES) {
 // Monthly rent only: open each new listing once and read its description.
 // Short stays (per night / per day / holiday) are dropped. A whole flat that is very cheap
 // is kept only if the ad itself says the rent is monthly or long-term.
-const SHORT = /(par|\/|la|une|à la)\s*(nuit|nuitée|journée|jour|semaine)\b|\bnuit[ée]es?\b|courte?s?\s+dur[ée]e|court\s+s[ée]jour|s[ée]jours?\s+(de\s+)?court|vacances|week-?end|airbnb|journalier|booking|للكراء اليومي|يوميا|لليلة|الليلة|بالليلة/i;
+const SHORT = /(par|\/|la|une|à la)\s*(nuit|nuitée|journée|jour|semaine)\b|\bnuit[ée]es?\b|courte?s?\s+dur[ée]e|court\s+s[ée]jour|s[ée]jours?\s+(de\s+)?court|vacances|week-?end|airbnb|journalier|booking|\\brahn\\b|الرهن|للكراء اليومي|يوميا|لليلة|الليلة|بالليلة/i;
 const MONTHLY = /par\s+mois|\/\s*mois|mensuel|longue\s+dur[ée]e|long\s+terme|à l'ann[ée]e|annuel|شهري|في الشهر|للشهر|سنوي/i;
-state.checked ||= {};
+state.checked2 ||= {};
 report.checks = [];
 for (const l of all.values()) {
-  if (state.checked[l.id]) continue;
+  if (state.checked2[l.id]) continue;
   const r = await get(l.url);
   const h1 = r.html.search(/<h1[\s>]/i);
   let desc = '';
@@ -196,14 +196,14 @@ for (const l of all.values()) {
   else if (r.status === 200 && h1 >= 0) desc = strip(r.html.slice(h1, h1 + 9000));
   const t = `${l.title} ${desc}`;
   const verdict = !desc ? 'unread' : SHORT.test(t) ? 'short' : MONTHLY.test(t) ? 'monthly' : 'unknown';
-  if (verdict !== 'unread') state.checked[l.id] = verdict;
+  if (verdict !== 'unread') state.checked2[l.id] = verdict;
   const hit = t.match(SHORT) || t.match(MONTHLY);
   report.checks.push({ id: l.id, price: l.price, status: r.status, bytes: r.html.length, h1, verdict, hit: hit ? t.slice(Math.max(0, hit.index - 60), hit.index + 40) : '' });
   if (process.env.RENT_DEBUG && report.checks.length <= 2) fs.mkdirSync(path.join(OUT_DIR, 'debug'), { recursive: true }), fs.writeFileSync(path.join(OUT_DIR, 'debug', `detail-${l.id.replace(':', '-')}.html`), r.html.slice(0, 300000));
   await new Promise((s) => setTimeout(s, 1200));
 }
 const monthlyOnly = (l) => {
-  const v = state.checked[l.id] || 'unread';
+  const v = state.checked2[l.id] || 'unread';
   if (v === 'short') return false;
   if (kindOf(l) !== 'Room' && l.price < 1500 && v !== 'monthly') return false;
   return true;
@@ -217,7 +217,7 @@ const now = Date.now();
 for (const l of listings) state.seen[l.id] ||= now;
 // forget listings not seen for 45 days
 for (const [id, t] of Object.entries(state.seen)) if (now - t > 45 * 864e5) delete state.seen[id];
-for (const id of Object.keys(state.checked)) if (!state.seen[id] && !all.has(id)) delete state.checked[id];
+for (const id of Object.keys(state.checked2)) if (!state.seen[id] && !all.has(id)) delete state.checked2[id];
 
 const sendLog = [];
 // Telegram: if no chat id is set, take it from the last person who wrote /start to the bot
