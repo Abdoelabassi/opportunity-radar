@@ -219,6 +219,6 @@ report.total = listings.length; report.fresh = firstRun ? 0 : fresh.length; repo
 fs.mkdirSync(OUT_DIR, { recursive: true });
 fs.writeFileSync(path.join(OUT_DIR, 'seen.json'), JSON.stringify(state));
 fs.writeFileSync(path.join(OUT_DIR, 'last-run.json'), JSON.stringify(report, null, 1));
-fs.writeFileSync(path.join(OUT_DIR, 'listings.json'), JSON.stringify(listings, null, 1));
+fs.writeFileSync(path.join(OUT_DIR, 'listings.json'), JSON.stringify(listings.map((l) => ({ ...l, kind: kindOf(l), firstSeen: new Date(state.seen[l.id]).toISOString() })), null, 1));
 console.log(JSON.stringify({ total: listings.length, fresh: report.fresh, firstRun, hasKey, send: sendLog }, null, 1));
 for (const s of report.sources) console.log(s.status, s.bytes, s.parsed, s.withPrice, s.kept, s.url);

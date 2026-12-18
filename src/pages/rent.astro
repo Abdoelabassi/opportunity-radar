@@ -1,0 +1,148 @@
+---
+const base = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL : import.meta.env.BASE_URL + '/';
+---
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Rent radar - Rabat, Salé, Temara</title>
+  <link rel="icon" href={`${base}favicon.svg`} type="image/svg+xml" />
+</head>
+<body>
+  <header class="top">
+    <div class="wrap">
+      <div class="brand">
+        <span class="dot" aria-hidden="true"></span>
+        <div>
+          <h1>Rent radar</h1>
+          <p class="sub" id="meta">Loading…</p>
+        </div>
+      </div>
+      <a class="back" href={base}>← Opportunities</a>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="filters">
+      <div class="chips" id="cities"></div>
+      <div class="chips" id="kinds"></div>
+      <div class="row">
+        <label class="toggle">Max <input type="range" id="max" min="700" max="3000" step="100" value="3000" /> <b id="maxv">3000</b> DH</label>
+        <select id="sort"><option value="price">Cheapest first</option><option value="new">Newest first</option></select>
+        <label class="toggle"><input type="checkbox" id="onlyNew" /> New since last visit</label>
+      </div>
+    </section>
+    <p class="count" id="count"></p>
+    <ul class="list" id="list"></ul>
+    <p class="muted small">Checked every ~10 minutes from Mubawab and MarocAnnonces. Avito blocks automated checks: use its app alerts. New listings also go to your Telegram.</p>
+  </main>
+
+  <script>
+    const SRC = 'https://raw.githubusercontent.com/Abdoelabassi/opportunity-radar/rent-state/';
+    const $ = (id) => document.getElementById(id);
+    const state = { cities: new Set(), kinds: new Set(), items: [], lastVisit: 0 };
+    try { state.lastVisit = Number(localStorage.getItem('rentLastVisit') || 0); } catch {}
+
+    function ago(iso) {
+      const m = Math.round((Date.now() - new Date(iso)) / 60000);
+      if (m < 60) return `${m} min ago`;
+      if (m < 1440) return `${Math.round(m / 60)} h ago`;
+      return `${Math.round(m / 1440)} d ago`;
+    }
+    function chips(el, values, set) {
+      el.innerHTML = '';
+      for (const v of values) {
+        const b = document.createElement('button');
+        b.className = 'chip' + (set.has(v) ? ' on' : '');
+        b.textContent = v;
+        b.onclick = () => { set.has(v) ? set.delete(v) : set.add(v); render(); };
+        el.append(b);
+      }
+    }
+    function msg(l) {
+      return `Salam, je suis intéressé par votre annonce "${l.title.slice(0, 70)}" à ${l.price} DH. Est-elle toujours disponible ? Je peux visiter rapidement. Merci.`;
+    }
+    function render() {
+      chips($('cities'), ['Rabat', 'Salé', 'Temara'], state.cities);
+      chips($('kinds'), ['Room', 'Studio', 'Apartment'], state.kinds);
+      const max = Number($('max').value); $('maxv').textContent = max;
+      let list = state.items.filter((l) => l.price <= max
+        && (!state.cities.size || state.cities.has(l.city))
+        && (!state.kinds.size || state.kinds.has(l.kind))
+        && (!$('onlyNew').checked || new Date(l.firstSeen) > state.lastVisit));
+      list.sort($('sort').value === 'new' ? (a, b) => new Date(b.firstSeen) - new Date(a.firstSeen) : (a, b) => a.price - b.price);
+      $('count').textContent = `${list.length} listing${list.length === 1 ? '' : 's'}`;
+      $('list').innerHTML = '';
+      for (const l of list) {
+        const li = document.createElement('li'); li.className = 'card';
+        const isNew = new Date(l.firstSeen) > state.lastVisit && state.lastVisit;
+        const warn = l.kind !== 'Room' && l.price < 1200;
+        li.innerHTML = `
+          <div class="head"><span class="price">${l.price.toLocaleString('fr-MA')} DH</span>
+            <span class="badge">${l.kind}</span>${isNew ? '<span class="badge new">New</span>' : ''}
+            <span class="when">${ago(l.firstSeen)}</span></div>
+          <a class="title" target="_blank" rel="noopener"></a>
+          <div class="muted small where"></div>
+          ${warn ? '<div class="warn">⚠️ Very low for a whole flat: check it is not a per-night price</div>' : ''}
+          <div class="row"><a class="btn" target="_blank" rel="noopener">Open & contact</a><button class="btn ghost">Copy message</button></div>`;
+        li.querySelector('.title').textContent = l.title;
+        li.querySelector('.title').href = l.url;
+        li.querySelector('.btn').href = l.url;
+        li.querySelector('.where').textContent = [l.area || l.city, l.beds ? `${l.beds} ch.` : '', l.m2 ? `${l.m2} m²` : '', l.site].filter(Boolean).join(' · ');
+        li.querySelector('.ghost').onclick = async (e) => {
+          try { await navigator.clipboard.writeText(msg(l)); e.target.textContent = 'Copied ✓'; } catch { prompt('Copy this message:', msg(l)); }
+        };
+        $('list').append(li);
+      }
+    }
+    async function load() {
+      try {
+        const [items, run] = await Promise.all([
+          fetch(SRC + 'listings.json?' + Date.now()).then((r) => r.json()),
+          fetch(SRC + 'last-run.json?' + Date.now()).then((r) => r.json()).catch(() => null),
+        ]);
+        state.items = items;
+        $('meta').textContent = `${items.length} listings · 700–3000 DH · last check ${run ? ago(run.at) : '?'}`;
+        render();
+      } catch (e) { $('meta').textContent = 'Could not load listings, retrying…'; }
+    }
+    ['max', 'sort', 'onlyNew'].forEach((id) => $(id).addEventListener('input', render));
+    load(); setInterval(load, 120000);
+    addEventListener('pagehide', () => { try { localStorage.setItem('rentLastVisit', String(Date.now())); } catch {} });
+  </script>
+
+  <style is:global>
+    :root { --bg: #f7f7f5; --card: #fff; --ink: #1d1d1f; --muted: #6b6b70; --line: #e4e4e0; --accent: #1f8a5b; --accent-soft: #e6f4ec; color-scheme: light dark; }
+    @media (prefers-color-scheme: dark) { :root { --bg: #121214; --card: #1c1c1f; --ink: #ececef; --muted: #9a9aa2; --line: #2c2c31; --accent: #4cc38a; --accent-soft: #17301f; } }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    .wrap { max-width: 760px; margin: 0 auto; padding: 0 16px; }
+    .top { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); padding: 12px 0; }
+    .top .wrap { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .brand { display: flex; gap: 10px; align-items: center; }
+    .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--accent); }
+    h1 { font-size: 18px; margin: 0; } .sub { margin: 0; font-size: 12px; color: var(--muted); }
+    .back { color: var(--accent); font-size: 13px; text-decoration: none; }
+    .filters { padding: 14px 0 4px; display: grid; gap: 8px; }
+    .chips, .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .chip { border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 999px; padding: 5px 12px; font: inherit; font-size: 13px; }
+    .chip.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+    select { padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font: inherit; font-size: 13px; }
+    .toggle { font-size: 13px; color: var(--muted); display: flex; gap: 6px; align-items: center; }
+    .count { font-size: 13px; color: var(--muted); }
+    .list { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; display: grid; gap: 6px; }
+    .head { display: flex; gap: 8px; align-items: center; }
+    .price { font-weight: 700; font-size: 17px; }
+    .badge { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 6px; background: var(--accent-soft); color: var(--accent); }
+    .badge.new { background: #fff3d6; color: #a86b00; }
+    .when { margin-left: auto; font-size: 12px; color: var(--muted); }
+    .title { color: var(--ink); font-weight: 600; text-decoration: none; }
+    .muted { color: var(--muted); } .small { font-size: 12px; }
+    .warn { font-size: 12px; color: #b4660f; }
+    .btn { font: inherit; font-size: 13px; padding: 6px 12px; border-radius: 8px; background: var(--accent); color: #fff; border: 0; text-decoration: none; cursor: pointer; }
+    .btn.ghost { background: none; color: var(--accent); border: 1px solid var(--accent); }
+  </style>
+</body>
+</html>
