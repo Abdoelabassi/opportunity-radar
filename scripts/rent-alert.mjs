@@ -153,7 +153,6 @@ function card(l) {
   return [
     `🏠 ${l.price} DH · ${kindOf(l)}${l.beds ? ' · ' + l.beds + ' ch.' : ''}${l.m2 ? ' · ' + l.m2 + ' m²' : ''} · ${l.area || l.city} · ${l.site}`,
     l.title.slice(0, 90).replace(/\s+/g, ' '),
-    ...(kindOf(l) !== 'Room' && l.price < 1200 ? ['⚠️ Very low for a whole flat: check it is not a per-night price'] : []),
     l.url,
     `👉 Open the link and tap WhatsApp / Appeler. Message to paste:`,
     msg,
@@ -179,7 +178,31 @@ for (const src of SOURCES) {
   await new Promise((s) => setTimeout(s, 1500));
 }
 
-const listings = [...all.values()].sort((a, b) => a.price - b.price);
+// Monthly rent only: open each new listing once and read its description.
+// Short stays (per night / per day / holiday) are dropped. A whole flat that is very cheap
+// is kept only if the ad itself says the rent is monthly or long-term.
+const SHORT = /(par|\/|la|une|à la)\s*(nuit|nuitée|journée|jour|semaine)\b|\bnuit[ée]es?\b|courte?s?\s+dur[ée]e|court\s+s[ée]jour|s[ée]jours?\s+(de\s+)?court|vacances|week-?end|airbnb|journalier|booking|للكراء اليومي|يوميا|لليلة|الليلة|بالليلة/i;
+const MONTHLY = /par\s+mois|\/\s*mois|mensuel|longue\s+dur[ée]e|long\s+terme|à l'ann[ée]e|annuel|شهري|في الشهر|للشهر|سنوي/i;
+state.checked ||= {};
+report.checks = [];
+for (const l of all.values()) {
+  if (state.checked[l.id]) continue;
+  const r = await get(l.url);
+  const h1 = r.html.search(/<h1[\s>]/i);
+  const desc = r.status === 200 && h1 >= 0 ? strip(r.html.slice(h1, h1 + 9000)) : '';
+  const t = `${l.title} ${desc}`;
+  const verdict = !desc ? 'unread' : SHORT.test(t) ? 'short' : MONTHLY.test(t) ? 'monthly' : 'unknown';
+  if (verdict !== 'unread') state.checked[l.id] = verdict;
+  report.checks.push({ id: l.id, price: l.price, verdict, hit: (t.match(SHORT) || t.match(MONTHLY) || [''])[0] });
+  await new Promise((s) => setTimeout(s, 1200));
+}
+const monthlyOnly = (l) => {
+  const v = state.checked[l.id] || 'unread';
+  if (v === 'short') return false;
+  if (kindOf(l) !== 'Room' && l.price < 1500 && v !== 'monthly') return false;
+  return true;
+};
+const listings = [...all.values()].filter(monthlyOnly).sort((a, b) => a.price - b.price);
 // a site seen for the first time (or back after being blocked) is recorded silently, so it can't flood you
 state.sites ||= {};
 const fresh = listings.filter((l) => !state.seen[l.id] && state.sites[l.site]);
@@ -188,6 +211,7 @@ const now = Date.now();
 for (const l of listings) state.seen[l.id] ||= now;
 // forget listings not seen for 45 days
 for (const [id, t] of Object.entries(state.seen)) if (now - t > 45 * 864e5) delete state.seen[id];
+for (const id of Object.keys(state.checked)) if (!state.seen[id] && !all.has(id)) delete state.checked[id];
 
 const sendLog = [];
 // Telegram: if no chat id is set, take it from the last person who wrote /start to the bot
