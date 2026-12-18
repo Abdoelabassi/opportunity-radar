@@ -193,7 +193,9 @@ for (const l of all.values()) {
   const t = `${l.title} ${desc}`;
   const verdict = !desc ? 'unread' : SHORT.test(t) ? 'short' : MONTHLY.test(t) ? 'monthly' : 'unknown';
   if (verdict !== 'unread') state.checked[l.id] = verdict;
-  report.checks.push({ id: l.id, price: l.price, verdict, hit: (t.match(SHORT) || t.match(MONTHLY) || [''])[0] });
+  const hit = t.match(SHORT) || t.match(MONTHLY);
+  report.checks.push({ id: l.id, price: l.price, status: r.status, bytes: r.html.length, h1, verdict, hit: hit ? t.slice(Math.max(0, hit.index - 60), hit.index + 40) : '' });
+  if (process.env.RENT_DEBUG && report.checks.length <= 2) fs.mkdirSync(path.join(OUT_DIR, 'debug'), { recursive: true }), fs.writeFileSync(path.join(OUT_DIR, 'debug', `detail-${l.id.replace(':', '-')}.html`), r.html.slice(0, 300000));
   await new Promise((s) => setTimeout(s, 1200));
 }
 const monthlyOnly = (l) => {
