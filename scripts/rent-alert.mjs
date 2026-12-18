@@ -26,8 +26,6 @@ const SOURCES = [
   // MarocAnnonces: page 1 every run, deeper pages once an hour (the site blocks if hit too often)
   ...[['t590', 'Rabat'], ['t592', 'Salé'], ['t605', 'Temara']].flatMap(([t, city]) => (DEEP ? [1, 2, 3, 4, 5, 6] : [1]).map((p) =>
     ({ site: 'marocannonces', city, url: `https://www.marocannonces.com/maroc/location-immobilier-b305-${t}.html?pge=${p}` }))),
-  ...[['rabat', 'Rabat'], ['sale', 'Salé'], ['temara', 'Temara']].map(([slug, city]) =>
-    ({ site: 'sarouty', city, url: `https://www.sarouty.ma/louer/${slug}/appartements-a-louer/` })),
 ];
 
 const HEADERS = {
@@ -129,7 +127,7 @@ function keep(l) {
   const t = `${l.kindHint || ''} ${l.title} ${l.url}`;
   if (BAD.test(t) || tooBig(t) || (l.beds && l.beds > 2)) return false;
   const norm = (x) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-  if (l.site === 'marocannonces' && !norm(l.area).includes(norm(l.city))) return false;
+  if (l.site === 'marocannonces' && /tout le maroc|casablanca|kenitra|mohammedia|marrakech|tanger|fes|agadir/.test(norm(l.area))) return false;
   return true;
 }
 
@@ -271,7 +269,7 @@ if (TG_TOKEN && !tgChat) {
 const hasKey = !!((PHONE && APIKEY) || (TG_TOKEN && tgChat));
 if (hasKey && (!state.welcomed || TEST)) {
   const top = listings.slice(0, 5);
-  const head = `✅ Rent alert is on: Rabat, Salé, Temara · ${MIN}–${MAX} DH.\nI check Mubawab, MarocAnnonces and Sarouty every ~10 min and send only NEW listings.\n${listings.length} matching listings right now. Cheapest:`;
+  const head = `✅ Rent alert is on: Rabat, Salé, Temara · ${MIN}–${MAX} DH.\nI check Mubawab and MarocAnnonces every ~10 min and send only NEW listings.\n${listings.length} matching listings right now. Cheapest:`;
   sendLog.push(await notify(head));
   for (const l of top) { await new Promise((s) => setTimeout(s, 4000)); sendLog.push(await notify(card(l))); }
   state.welcomed = true;
