@@ -13,7 +13,7 @@ const APIKEY = (process.env.CALLMEBOT_APIKEY || '').trim();
 const TEST = !!process.env.RENT_TEST;
 
 const enc = encodeURI;
-const MUB = ['immobilier-a-louer', 'immobilier-a-louer:prmn:700:prmx:3000', 'appartements-a-louer:prmn:700:prmx:3000'];
+const MUB = [`immobilier-a-louer:prmn:${MIN}:prmx:${MAX}`];
 const SOURCES = [
   // Avito blocks GitHub's servers (Cloudflare challenge); kept so it starts working if that changes
   ...[['rabat', 'Rabat'], ['salé', 'Salé'], ['temara', 'Temara']].map(([slug, city]) =>
@@ -102,6 +102,8 @@ function keep(l) {
   if (l.price == null || l.price < MIN || l.price > MAX) return false;
   const t = `${l.kindHint || ''} ${l.title} ${l.url}`;
   if (BAD.test(t) || tooBig(t) || (l.beds && l.beds > 2)) return false;
+  const norm = (x) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  if (l.site === 'marocannonces' && !norm(l.area).includes(norm(l.city))) return false;
   return true;
 }
 
@@ -131,9 +133,11 @@ function card(l) {
   const msg = `Salam, je suis intéressé par votre annonce "${l.title.slice(0, 70)}" à ${l.price} DH. Est-elle toujours disponible ? Je peux visiter rapidement. Merci.`;
   return [
     `🏠 ${l.price} DH · ${kindOf(l)}${l.beds ? ' · ' + l.beds + ' ch.' : ''}${l.m2 ? ' · ' + l.m2 + ' m²' : ''} · ${l.area || l.city} · ${l.site}`,
-    l.title.slice(0, 90),
+    l.title.slice(0, 90).replace(/\s+/g, ' '),
+    ...(kindOf(l) !== 'Room' && l.price < 1200 ? ['⚠️ Very low for a whole flat: check it is not a per-night price'] : []),
     l.url,
-    `✉️ ${msg}`,
+    `👉 Open the link and tap WhatsApp / Appeler. Message to paste:`,
+    msg,
   ].join('\n');
 }
 
@@ -169,7 +173,7 @@ if (hasKey && (!state.welcomed || TEST)) {
   const top = listings.slice(0, 5);
   const head = `✅ Rent alert is on: Rabat, Salé, Temara · ${MIN}–${MAX} DH.\nI check Mubawab and MarocAnnonces every ~10 min and send only NEW listings.\n${listings.length} matching listings right now. Cheapest:`;
   sendLog.push(await whatsapp(head));
-  for (const l of top) sendLog.push(await whatsapp(card(l)));
+  for (const l of top) { await new Promise((s) => setTimeout(s, 4000)); sendLog.push(await whatsapp(card(l))); }
   state.welcomed = true;
 } else if (hasKey && !firstRun) {
   for (const l of fresh.slice(0, 8)) {
