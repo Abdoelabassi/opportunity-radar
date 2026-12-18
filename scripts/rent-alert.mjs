@@ -189,7 +189,11 @@ for (const l of all.values()) {
   if (state.checked[l.id]) continue;
   const r = await get(l.url);
   const h1 = r.html.search(/<h1[\s>]/i);
-  const desc = r.status === 200 && h1 >= 0 ? strip(r.html.slice(h1, h1 + 9000)) : '';
+  let desc = '';
+  const ld = r.html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/);
+  const ldDesc = ld && (ld[1].match(/"description"\s*:\s*"((?:[^"\\]|\\.)*)"/) || [])[1];
+  if (r.status === 200 && ldDesc) { try { desc = JSON.parse(`"${ldDesc}"`); } catch { desc = ldDesc; } }
+  else if (r.status === 200 && h1 >= 0) desc = strip(r.html.slice(h1, h1 + 9000));
   const t = `${l.title} ${desc}`;
   const verdict = !desc ? 'unread' : SHORT.test(t) ? 'short' : MONTHLY.test(t) ? 'monthly' : 'unknown';
   if (verdict !== 'unread') state.checked[l.id] = verdict;
