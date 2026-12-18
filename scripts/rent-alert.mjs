@@ -20,9 +20,15 @@ const SOURCES = [
     { site: 'avito', city, url: enc(`https://www.avito.ma/fr/${slug}/appartements-à_louer?o=2`) },
     { site: 'avito', city, url: enc(`https://www.avito.ma/fr/${slug}/colocations`) },
   ]),
-  ...[['rabat', 'Rabat'], ['sale', 'Salé'], ['temara', 'Temara']].flatMap(([slug, city]) => [
+  ...[['rabat', 'Rabat'], ['sal%C3%A9', 'Salé'], ['sale-', 'Salé'], ['temara', 'Temara']].flatMap(([slug, city]) => [
     { site: 'mubawab', city, url: `https://www.mubawab.ma/fr/ct/${slug}/immobilier-a-louer` },
   ]),
+  { site: 'mubawab', city: 'Salé', url: 'https://www.mubawab.ma/fr/st/sale/immobilier-a-louer' },
+  ...[['rabat-t590', 'Rabat'], ['sale-t592', 'Salé'], ['temara-t605', 'Temara']].flatMap(([slug, city]) => [
+    { site: 'marocannonces', city, url: `https://www.marocannonces.com/maroc/location-immobilier-b305-${slug.split('-')[1]}.html` },
+    { site: 'marocannonces', city, url: `https://www.marocannonces.com/maroc/${slug}.html` },
+  ]),
+  { site: 'marocannonces', city: 'Rabat', url: 'https://www.marocannonces.com/categorie/305/Location-immobilier.html' },
 ];
 
 const HEADERS = {
@@ -49,10 +55,12 @@ function slugTitle(url) {
 
 function parse(html, src) {
   const out = new Map();
-  const re = src.site === 'avito'
+  const re = src.site === 'marocannonces'
+    ? /(?:https?:\/\/www\.marocannonces\.com)?\/categorie\/3\d\d\/Location-immobilier\/[^"'\s<>]*?annonce\/(\d{5,})\/[^"'\s<>]+?\.html/g
+    : src.site === 'avito'
     ? /(?:https?:\/\/www\.avito\.ma)?\/fr\/[^"'\s<>]+?_(\d{6,})\.htm/g
     : /(?:https?:\/\/www\.mubawab\.ma)?\/fr\/a\/(\d{5,})\/[^"'\s<>]*/g;
-  const host = src.site === 'avito' ? 'https://www.avito.ma' : 'https://www.mubawab.ma';
+  const host = { avito: 'https://www.avito.ma', mubawab: 'https://www.mubawab.ma', marocannonces: 'https://www.marocannonces.com' }[src.site];
   let m;
   while ((m = re.exec(html))) {
     const id = `${src.site}:${m[1]}`;
@@ -133,6 +141,10 @@ for (const src of SOURCES) {
   const kept = items.filter(keep);
   report.sources.push({ url: src.url, status: r.status, bytes: r.html.length, parsed: items.length, withPrice: items.filter((i) => i.price).length, kept: kept.length, error: r.error, sample: items[0] || (r.html ? strip(r.html).slice(0, 400) : '') });
   for (const l of kept) all.set(l.id, l);
+  if (process.env.RENT_DEBUG && r.html) {
+    fs.mkdirSync(path.join(OUT_DIR, 'debug'), { recursive: true });
+    fs.writeFileSync(path.join(OUT_DIR, 'debug', `${report.sources.length}-${src.site}.html`), `<!-- ${src.url} -->\n` + r.html.slice(0, 400000));
+  }
   await new Promise((s) => setTimeout(s, 1500));
 }
 
