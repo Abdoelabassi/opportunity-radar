@@ -15,6 +15,7 @@ const TG_TOKEN = (process.env.TELEGRAM_BOT_TOKEN || '').trim();
 let tgChat = (process.env.TELEGRAM_CHAT_ID || '').trim();
 
 const enc = encodeURI;
+const DEEP = new Date().getUTCMinutes() < 10 || !!process.env.RENT_DEBUG || !!process.env.RENT_TEST;
 const MUB = [`immobilier-a-louer:prmn:${MIN}:prmx:${MAX}`];
 const SOURCES = [
   // Avito blocks GitHub's servers (Cloudflare challenge); kept so it starts working if that changes
@@ -22,8 +23,11 @@ const SOURCES = [
     ({ site: 'avito', city, url: enc(`https://www.avito.ma/fr/${slug}/appartements-à_louer`) })),
   ...[['rabat', 'Rabat'], ['sal%C3%A9', 'Salé'], ['temara', 'Temara']].flatMap(([slug, city]) =>
     MUB.map((q) => ({ site: 'mubawab', city, url: `https://www.mubawab.ma/fr/ct/${slug}/${q}` }))),
-  ...[['t590', 'Rabat'], ['t592', 'Salé'], ['t605', 'Temara']].flatMap(([t, city]) => [1].map((p) =>
+  // MarocAnnonces: page 1 every run, deeper pages once an hour (the site blocks if hit too often)
+  ...[['t590', 'Rabat'], ['t592', 'Salé'], ['t605', 'Temara']].flatMap(([t, city]) => (DEEP ? [1, 2, 3, 4, 5, 6] : [1]).map((p) =>
     ({ site: 'marocannonces', city, url: `https://www.marocannonces.com/maroc/location-immobilier-b305-${t}.html?pge=${p}` }))),
+  ...[['rabat', 'Rabat'], ['sale', 'Salé'], ['temara', 'Temara']].map(([slug, city]) =>
+    ({ site: 'sarouty', city, url: `https://www.sarouty.ma/louer/${slug}/appartements-a-louer/` })),
 ];
 
 const HEADERS = {
@@ -73,6 +77,26 @@ function parse(html, src) {
       out.push({ id: `marocannonces:${id}`, site: 'marocannonces', city: src.city, url: 'https://www.marocannonces.com/' + encodeURI(decodeURI(decode(href))),
         title: strip(grab(/<h3>([\s\S]*?)<\/h3>/, c) || slugTitle(href)), price: num(grab(/<strong class="price">([^<]*)</, c) || ''),
         area: strip(grab(/<span class="location">([\s\S]*?)<\/span>/, c) || ''), kindHint: { 321: 'Appartement', 323: 'Studio', 324: 'Colocation' }[cat] });
+    }
+  } else if (src.site === 'sarouty') {
+    const nd = (html.match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/) || [])[1];
+    const found = [];
+    const walk = (o, d = 0) => {
+      if (!o || typeof o !== 'object' || d > 14) return;
+      if (Array.isArray(o)) return o.forEach((x) => walk(x, d + 1));
+      const url = o.share_url || o.shareUrl || o.details_path || o.detailsPath || o.url;
+      const price = o.price && (o.price.value ?? o.price.amount ?? (typeof o.price === 'number' ? o.price : null));
+      if (o.id && url && price != null && /louer|propri|plp|\/fr\//i.test(String(url))) found.push(o);
+      for (const k in o) walk(o[k], d + 1);
+    };
+    try { walk(JSON.parse(nd)); } catch {}
+    for (const o of found) {
+      const url = String(o.share_url || o.shareUrl || o.details_path || o.detailsPath || o.url);
+      const period = String((o.price && (o.price.period || o.price.frequency)) || '');
+      out.push({ id: `sarouty:${o.id}`, site: 'sarouty', city: src.city, url: url.startsWith('http') ? url : 'https://www.sarouty.ma' + url,
+        title: String(o.title || o.name || slugTitle(url)), price: Number(o.price.value ?? o.price.amount ?? o.price) || null,
+        area: String((o.location && (o.location.full_name || o.location.name)) || ''), beds: Number(o.bedrooms || o.bedrooms_value) || null,
+        m2: Number((o.size && (o.size.value || o.size)) || 0) || null, kindHint: `${(o.property_type || o.propertyType || '')} ${/daily|nuit|jour/i.test(period) ? 'par nuit' : ''}`.trim() });
     }
   } else {
     const re = /(?:https?:\/\/www\.avito\.ma)?\/fr\/[^"'\s<>]+?_(\d{6,})\.htm/g;
@@ -214,7 +238,15 @@ const noteOf = (l) => {
   return '';
 };
 for (const l of all.values()) l.note = noteOf(l);
-const listings = [...all.values()].sort((a, b) => a.price - b.price);
+const current = [...all.values()];
+// archive: listings drop off page 1 quickly, so keep everything seen in the last 21 days
+state.archive ||= {};
+for (const l of current) state.archive[l.id] = { ...l, lastSeen: new Date().toISOString() };
+for (const [id, l] of Object.entries(state.archive)) {
+  if (Date.now() - new Date(l.lastSeen) > 21 * 864e5 || !keep(l)) delete state.archive[id];
+  else l.note = noteOf(l);
+}
+const listings = current.sort((a, b) => a.price - b.price);
 // a site seen for the first time (or back after being blocked) is recorded silently, so it can't flood you
 state.sites ||= {};
 const fresh = listings.filter((l) => !state.seen[l.id] && state.sites[l.site]);
@@ -239,7 +271,7 @@ if (TG_TOKEN && !tgChat) {
 const hasKey = !!((PHONE && APIKEY) || (TG_TOKEN && tgChat));
 if (hasKey && (!state.welcomed || TEST)) {
   const top = listings.slice(0, 5);
-  const head = `✅ Rent alert is on: Rabat, Salé, Temara · ${MIN}–${MAX} DH.\nI check Mubawab and MarocAnnonces every ~10 min and send only NEW listings.\n${listings.length} matching listings right now. Cheapest:`;
+  const head = `✅ Rent alert is on: Rabat, Salé, Temara · ${MIN}–${MAX} DH.\nI check Mubawab, MarocAnnonces and Sarouty every ~10 min and send only NEW listings.\n${listings.length} matching listings right now. Cheapest:`;
   sendLog.push(await notify(head));
   for (const l of top) { await new Promise((s) => setTimeout(s, 4000)); sendLog.push(await notify(card(l))); }
   state.welcomed = true;
@@ -255,6 +287,6 @@ report.total = listings.length; report.fresh = firstRun ? 0 : fresh.length; repo
 fs.mkdirSync(OUT_DIR, { recursive: true });
 fs.writeFileSync(path.join(OUT_DIR, 'seen.json'), JSON.stringify(state));
 fs.writeFileSync(path.join(OUT_DIR, 'last-run.json'), JSON.stringify(report, null, 1));
-fs.writeFileSync(path.join(OUT_DIR, 'listings.json'), JSON.stringify(listings.map((l) => ({ ...l, kind: kindOf(l), firstSeen: new Date(state.seen[l.id]).toISOString() })), null, 1));
+fs.writeFileSync(path.join(OUT_DIR, 'listings.json'), JSON.stringify(Object.values(state.archive).sort((a, b) => a.price - b.price).map((l) => ({ ...l, kind: kindOf(l), firstSeen: new Date(state.seen[l.id] || Date.now()).toISOString() })), null, 1));
 console.log(JSON.stringify({ total: listings.length, fresh: report.fresh, firstRun, hasKey, send: sendLog }, null, 1));
 for (const s of report.sources) console.log(s.status, s.bytes, s.parsed, s.withPrice, s.kept, s.url);

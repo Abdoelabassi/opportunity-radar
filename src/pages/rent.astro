@@ -35,7 +35,8 @@ const base = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL :
     </section>
     <p class="count" id="count"></p>
     <ul class="list" id="list"></ul>
-    <p class="muted small">Each ad is read once: ones that mention short stays, a nightly price or rahn get a ⚠️ label. Checked every ~10 minutes from Mubawab and MarocAnnonces. Avito blocks automated checks: use its app alerts. New listings also go to your Telegram.</p>
+    <div id="more" class="muted small" style="text-align:center;padding:16px">Loading more…</div>
+    <p class="muted small">Each ad is read once: ones that mention short stays, a nightly price or rahn get a ⚠️ label. Checked every ~10 minutes from Mubawab, MarocAnnonces and Sarouty; listings stay here for 21 days after they were last seen. Avito blocks automated checks: use its app alerts. New listings also go to your Telegram.</p>
   </main>
 
   <script>
@@ -74,13 +75,21 @@ const base = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL :
       list.sort($('sort').value === 'new' ? (a, b) => new Date(b.firstSeen) - new Date(a.firstSeen) : (a, b) => a.price - b.price);
       $('count').textContent = `${list.length} listing${list.length === 1 ? '' : 's'}`;
       $('list').innerHTML = '';
-      for (const l of list) {
+      state.view = list; state.shown = 0;
+      more();
+    }
+    function more() {
+      const list = state.view || [];
+      const next = list.slice(state.shown, state.shown + 20);
+      state.shown += next.length;
+      $('more').style.display = state.shown < list.length ? 'block' : 'none';
+      for (const l of next) {
         const li = document.createElement('li'); li.className = 'card';
         const isNew = new Date(l.firstSeen) > state.lastVisit && state.lastVisit;
         li.innerHTML = `
           <div class="head"><span class="price">${l.price.toLocaleString('fr-MA')} DH</span>
             <span class="badge">${l.kind}</span>${isNew ? '<span class="badge new">New</span>' : ''}
-            <span class="when">${ago(l.firstSeen)}</span></div>
+            <span class="when">${ago(l.firstSeen)}${l.lastSeen && Date.now() - new Date(l.lastSeen) > 864e5 ? ' · last seen ' + ago(l.lastSeen) : ''}</span></div>
           <a class="title" target="_blank" rel="noopener"></a>
           <div class="muted small where"></div>
           ${l.note ? `<div class="warn">${l.note}</div>` : ''}
@@ -95,6 +104,7 @@ const base = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL :
         $('list').append(li);
       }
     }
+    new IntersectionObserver((e) => { if (e[0].isIntersecting) more(); }, { rootMargin: '600px' }).observe($('more'));
     async function load() {
       try {
         const [items, run] = await Promise.all([
