@@ -11,6 +11,8 @@ const OUT_DIR = process.env.OUT_DIR || 'rent-out';
 const PHONE = (process.env.CALLMEBOT_PHONE || '').trim();
 const APIKEY = (process.env.CALLMEBOT_APIKEY || '').trim();
 const TEST = !!process.env.RENT_TEST;
+const TG_TOKEN = (process.env.TELEGRAM_BOT_TOKEN || '').trim();
+let tgChat = (process.env.TELEGRAM_CHAT_ID || '').trim();
 
 const enc = encodeURI;
 const MUB = [`immobilier-a-louer:prmn:${MIN}:prmx:${MAX}`];
@@ -129,6 +131,23 @@ async function whatsapp(text) {
   }
 }
 
+async function telegram(text) {
+  if (!TG_TOKEN || !tgChat) return 'no-telegram';
+  try {
+    const r = await fetch(`https://api.telegram.org/bot${TG_TOKEN}/sendMessage`, {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ chat_id: tgChat, text, disable_web_page_preview: false }),
+    });
+    return r.ok ? 'tg-sent' : `tg-failed ${r.status}`;
+  } catch (e) { return 'tg-failed ' + e; }
+}
+
+// sends to every channel that is set up (WhatsApp via CallMeBot, Telegram)
+async function notify(text) {
+  const out = [await whatsapp(text), await telegram(text)].filter((x) => !/^no-/.test(x));
+  return out.join(',') || 'no-channel';
+}
+
 function card(l) {
   const msg = `Salam, je suis intéressé par votre annonce "${l.title.slice(0, 70)}" à ${l.price} DH. Est-elle toujours disponible ? Je peux visiter rapidement. Merci.`;
   return [
@@ -171,19 +190,29 @@ for (const l of listings) state.seen[l.id] ||= now;
 for (const [id, t] of Object.entries(state.seen)) if (now - t > 45 * 864e5) delete state.seen[id];
 
 const sendLog = [];
-const hasKey = !!(PHONE && APIKEY);
+// Telegram: if no chat id is set, take it from the last person who wrote /start to the bot
+if (TG_TOKEN && !tgChat) {
+  tgChat = state.tgChat || '';
+  try {
+    const u = await (await fetch(`https://api.telegram.org/bot${TG_TOKEN}/getUpdates`)).json();
+    const msgs = (u.result || []).map((x) => x.message).filter(Boolean);
+    if (msgs.length) tgChat = String(msgs[msgs.length - 1].chat.id);
+  } catch {}
+  if (tgChat && tgChat !== state.tgChat) { state.tgChat = tgChat; state.welcomed = false; }
+}
+const hasKey = !!((PHONE && APIKEY) || (TG_TOKEN && tgChat));
 if (hasKey && (!state.welcomed || TEST)) {
   const top = listings.slice(0, 5);
   const head = `✅ Rent alert is on: Rabat, Salé, Temara · ${MIN}–${MAX} DH.\nI check Mubawab and MarocAnnonces every ~10 min and send only NEW listings.\n${listings.length} matching listings right now. Cheapest:`;
-  sendLog.push(await whatsapp(head));
-  for (const l of top) { await new Promise((s) => setTimeout(s, 4000)); sendLog.push(await whatsapp(card(l))); }
+  sendLog.push(await notify(head));
+  for (const l of top) { await new Promise((s) => setTimeout(s, 4000)); sendLog.push(await notify(card(l))); }
   state.welcomed = true;
 } else if (hasKey && !firstRun) {
   for (const l of fresh.slice(0, 8)) {
-    sendLog.push(await whatsapp(`🆕 NEW\n${card(l)}`));
+    sendLog.push(await notify(`🆕 NEW\n${card(l)}`));
     await new Promise((s) => setTimeout(s, 4000));
   }
-  if (fresh.length > 8) sendLog.push(await whatsapp(`…and ${fresh.length - 8} more new listings. Lowest prices were sent first.`));
+  if (fresh.length > 8) sendLog.push(await notify(`…and ${fresh.length - 8} more new listings. Lowest prices were sent first.`));
 }
 
 report.total = listings.length; report.fresh = firstRun ? 0 : fresh.length; report.firstRun = firstRun; report.hasKey = hasKey; report.send = sendLog;

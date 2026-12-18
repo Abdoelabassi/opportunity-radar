@@ -25,6 +25,6 @@ npm run dev
 
 ## Rent alert (Rabat, Salé, Temara)
 
-`scripts/rent-alert.mjs` runs every 10 minutes from `.github/workflows/rent-alert.yml`. It reads Mubawab and MarocAnnonces (Avito blocks GitHub's servers), keeps rooms, studios and 1–2 bedroom flats between 700 and 3000 DH, and sends each new listing to your WhatsApp through CallMeBot. Listings already seen are kept in the `rent-state` branch.
+`scripts/rent-alert.mjs` runs every 10 minutes from `.github/workflows/rent-alert.yml`. It reads Mubawab and MarocAnnonces (Avito blocks GitHub's servers), keeps rooms, studios and 1–2 bedroom flats between 700 and 3000 DH, and sends each new listing to your WhatsApp through CallMeBot and/or Telegram (secrets `TELEGRAM_BOT_TOKEN`, optional `TELEGRAM_CHAT_ID`; otherwise send /start to the bot). Listings already seen are kept in the `rent-state` branch.
 
 Setup: get a CallMeBot key (see callmebot.com, "Free API WhatsApp"), then add two repository secrets, `CALLMEBOT_PHONE` (e.g. +2126XXXXXXXX) and `CALLMEBOT_APIKEY`. Change the price range in the workflow (`RENT_MIN`, `RENT_MAX`).
