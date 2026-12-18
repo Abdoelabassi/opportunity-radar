@@ -153,6 +153,7 @@ function card(l) {
   return [
     `🏠 ${l.price} DH · ${kindOf(l)}${l.beds ? ' · ' + l.beds + ' ch.' : ''}${l.m2 ? ' · ' + l.m2 + ' m²' : ''} · ${l.area || l.city} · ${l.site}`,
     l.title.slice(0, 90).replace(/\s+/g, ' '),
+    ...(l.note ? [l.note] : []),
     l.url,
     `👉 Open the link and tap WhatsApp / Appeler. Message to paste:`,
     msg,
@@ -183,10 +184,10 @@ for (const src of SOURCES) {
 // is kept only if the ad itself says the rent is monthly or long-term.
 const SHORT = /(par|\/|à la)\s*(nuit|nuitée|journée|jour|semaine)\b|\bnuit[ée]es?\b|courte?s?\s+dur[ée]e|court\s+s[ée]jour|s[ée]jours?\s+(de\s+)?court|location\s+(de\s+)?vacances|pour\s+(les\s+|vos\s+)?vacances|saisonni[eè]re?|week-?end|airbnb|journalier|booking|\brahn\b|الرهن|للكراء اليومي|يوميا|لليلة|الليلة|بالليلة/i;
 const MONTHLY = /par\s+mois|\/\s*mois|mensuel|longue\s+dur[ée]e|long\s+terme|à l'ann[ée]e|annuel|شهري|في الشهر|للشهر|سنوي/i;
-state.checked3 ||= {};
+state.checked4 ||= {};
 report.checks = [];
 for (const l of all.values()) {
-  if (state.checked3[l.id]) continue;
+  if (state.checked4[l.id]) continue;
   const r = await get(l.url);
   const h1 = r.html.search(/<h1[\s>]/i);
   let desc = '';
@@ -196,19 +197,24 @@ for (const l of all.values()) {
   else if (r.status === 200 && h1 >= 0) desc = strip(r.html.slice(h1, h1 + 9000));
   const t = `${l.title} ${desc}`;
   const verdict = !desc ? 'unread' : SHORT.test(t) ? 'short' : MONTHLY.test(t) ? 'monthly' : 'unknown';
-  if (verdict !== 'unread') state.checked3[l.id] = verdict;
+  if (verdict !== 'unread') state.checked4[l.id] = verdict;
   const hit = t.match(SHORT) || t.match(MONTHLY);
+  if (hit) state.hits = { ...(state.hits || {}), [l.id]: hit[0] };
   report.checks.push({ id: l.id, price: l.price, status: r.status, bytes: r.html.length, h1, verdict, hit: hit ? t.slice(Math.max(0, hit.index - 60), hit.index + 40) : '' });
   if (process.env.RENT_DEBUG && report.checks.length <= 2) fs.mkdirSync(path.join(OUT_DIR, 'debug'), { recursive: true }), fs.writeFileSync(path.join(OUT_DIR, 'debug', `detail-${l.id.replace(':', '-')}.html`), r.html.slice(0, 300000));
   await new Promise((s) => setTimeout(s, 1200));
 }
-const monthlyOnly = (l) => {
-  const v = state.checked3[l.id] || 'unread';
-  if (v === 'short') return false;
-  if (kindOf(l) !== 'Room' && l.price < 1500 && v !== 'monthly') return false;
-  return true;
+// Keep everything, but label what looks like a short stay, a rahn deal or a nightly price
+const noteOf = (l) => {
+  const v = state.checked4[l.id] || 'unread';
+  const hit = (state.hits || {})[l.id] || '';
+  if (v === 'short' && /rahn|الرهن/i.test(hit)) return '⚠️ Rahn deal: needs a big deposit';
+  if (v === 'short') return '⚠️ Ad mentions short stays / per night';
+  if (kindOf(l) !== 'Room' && l.price < 1500 && v !== 'monthly') return '⚠️ Price may be per night: check the ad';
+  return '';
 };
-const listings = [...all.values()].filter(monthlyOnly).sort((a, b) => a.price - b.price);
+for (const l of all.values()) l.note = noteOf(l);
+const listings = [...all.values()].sort((a, b) => a.price - b.price);
 // a site seen for the first time (or back after being blocked) is recorded silently, so it can't flood you
 state.sites ||= {};
 const fresh = listings.filter((l) => !state.seen[l.id] && state.sites[l.site]);
@@ -217,7 +223,7 @@ const now = Date.now();
 for (const l of listings) state.seen[l.id] ||= now;
 // forget listings not seen for 45 days
 for (const [id, t] of Object.entries(state.seen)) if (now - t > 45 * 864e5) delete state.seen[id];
-for (const id of Object.keys(state.checked3)) if (!state.seen[id] && !all.has(id)) delete state.checked3[id];
+for (const id of Object.keys(state.checked4)) if (!state.seen[id] && !all.has(id)) delete state.checked4[id];
 
 const sendLog = [];
 // Telegram: if no chat id is set, take it from the last person who wrote /start to the bot
