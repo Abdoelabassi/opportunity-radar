@@ -1,0 +1,133 @@
+{
+ "at": "2026-12-26T13:37:32.689Z",
+ "min": 700,
+ "max": 3000,
+ "sources": [
+  {
+   "url": "https://www.avito.ma/fr/rabat/appartements-%C3%A0_louer",
+   "status": 403,
+   "bytes": 5446,
+   "parsed": 0,
+   "withPrice": 0,
+   "kept": 0,
+   "sample": "Just a moment... Enable JavaScript and cookies to continue"
+  },
+  {
+   "url": "https://www.avito.ma/fr/sal%C3%A9/appartements-%C3%A0_louer",
+   "status": 403,
+   "bytes": 5458,
+   "parsed": 0,
+   "withPrice": 0,
+   "kept": 0,
+   "sample": "Just a moment... Enable JavaScript and cookies to continue"
+  },
+  {
+   "url": "https://www.avito.ma/fr/temara/appartements-%C3%A0_louer",
+   "status": 403,
+   "bytes": 5456,
+   "parsed": 0,
+   "withPrice": 0,
+   "kept": 0,
+   "sample": "Just a moment... Enable JavaScript and cookies to continue"
+  },
+  {
+   "url": "https://www.mubawab.ma/fr/ct/rabat/immobilier-a-louer:prmn:700:prmx:3000",
+   "status": 200,
+   "bytes": 113399,
+   "count": "12",
+   "parsed": 13,
+   "withPrice": 13,
+   "kept": 11,
+   "sample": {
+    "id": "mubawab:7788676",
+    "site": "mubawab",
+    "city": "Rabat",
+    "url": "https://www.mubawab.ma/fr/a/7788676/tr%C3%A8s-bel-appart-3p-meubl%C3%A9-vue-sur-mer",
+    "title": "Très bel appart 3p meublé vue sur mer",
+    "price": 800,
+    "area": "Appartement à L'Ocean, Rabat",
+    "beds": 2,
+    "m2": 85,
+    "kindHint": "Appartement à L'Ocean, Rabat",
+    "note": "⚠️ Ad mentions short stays / per night"
+   }
+  },
+  {
+   "url": "https://www.mubawab.ma/fr/ct/sal%C3%A9/immobilier-a-louer:prmn:700:prmx:3000",
+   "status": 200,
+   "bytes": 105629,
+   "count": "12",
+   "parsed": 13,
+   "withPrice": 12,
+   "kept": 10,
+   "sample": {
+    "id": "mubawab:8474223",
+    "site": "mubawab",
+    "city": "Salé",
+    "url": "https://www.mubawab.ma/fr/a/8474223/louez-cet-appartement-%C3%A0-abouab-sala-2-pi%C3%A8ces-espaces-verts-et-ascenseur",
+    "title": "Louez cet appartement à Abouab Sala. \n2 pièces. \nEspaces verts et ascenseur",
+    "price": 2700,
+    "area": "Appartement à Abouab Sala, Salé",
+    "beds": 2,
+    "m2": 65,
+    "kindHint": "Appartement à Abouab Sala, Salé",
+    "note": ""
+   }
+  },
+  {
+   "url": "https://www.mubawab.ma/fr/ct/temara/immobilier-a-louer:prmn:700:prmx:3000",
+   "status": 200,
+   "bytes": 70769,
+   "count": "6",
+   "parsed": 6,
+   "withPrice": 6,
+   "kept": 6,
+   "sample": {
+    "id": "mubawab:8474438",
+    "site": "mubawab",
+    "city": "Temara",
+    "url": "https://www.mubawab.ma/fr/a/8474438/appartement-pr%C3%A8s-de-tout-ensoleill%C3%A9",
+    "title": "Appartement près de tout \nensoleillé",
+    "price": 2800,
+    "area": "Appartement à Abbadi, Temara",
+    "beds": 2,
+    "m2": 60,
+    "kindHint": "Appartement à Abbadi, Temara",
+    "note": ""
+   }
+  },
+  {
+   "url": "https://www.marocannonces.com/maroc/location-immobilier-b305-t590.html?pge=1",
+   "status": 200,
+   "bytes": 12109,
+   "parsed": 0,
+   "withPrice": 0,
+   "kept": 0,
+   "sample": "Un instant, s'il vous plaît… Loader Votre demande est en cours de vérification, veuillez patienter…"
+  },
+  {
+   "url": "https://www.marocannonces.com/maroc/location-immobilier-b305-t592.html?pge=1",
+   "status": 200,
+   "bytes": 12185,
+   "parsed": 0,
+   "withPrice": 0,
+   "kept": 0,
+   "sample": "Un instant, s'il vous plaît… Loader Votre demande est en cours de vérification, veuillez patienter…"
+  },
+  {
+   "url": "https://www.marocannonces.com/maroc/location-immobilier-b305-t605.html?pge=1",
+   "status": 200,
+   "bytes": 12145,
+   "parsed": 0,
+   "withPrice": 0,
+   "kept": 0,
+   "sample": "Un instant, s'il vous plaît… Loader Votre demande est en cours de vérification, veuillez patienter…"
+  }
+ ],
+ "checks": [],
+ "total": 27,
+ "fresh": 0,
+ "firstRun": false,
+ "hasKey": true,
+ "send": []
+}
