@@ -1,0 +1,161 @@
+{
+ "at": "2027-01-02T06:39:19.732Z",
+ "min": 700,
+ "max": 3000,
+ "sources": [
+  {
+   "url": "https://www.avito.ma/fr/rabat/appartements-%C3%A0_louer",
+   "status": 403,
+   "bytes": 5458,
+   "parsed": 0,
+   "withPrice": 0,
+   "kept": 0,
+   "sample": "Just a moment... Enable JavaScript and cookies to continue"
+  },
+  {
+   "url": "https://www.avito.ma/fr/sal%C3%A9/appartements-%C3%A0_louer",
+   "status": 403,
+   "bytes": 5465,
+   "parsed": 0,
+   "withPrice": 0,
+   "kept": 0,
+   "sample": "Just a moment... Enable JavaScript and cookies to continue"
+  },
+  {
+   "url": "https://www.avito.ma/fr/temara/appartements-%C3%A0_louer",
+   "status": 403,
+   "bytes": 5457,
+   "parsed": 0,
+   "withPrice": 0,
+   "kept": 0,
+   "sample": "Just a moment... Enable JavaScript and cookies to continue"
+  },
+  {
+   "url": "https://www.mubawab.ma/fr/ct/rabat/immobilier-a-louer:prmn:700:prmx:3000",
+   "status": 200,
+   "bytes": 112965,
+   "count": "12",
+   "parsed": 13,
+   "withPrice": 13,
+   "kept": 11,
+   "sample": {
+    "id": "mubawab:7788676",
+    "site": "mubawab",
+    "city": "Rabat",
+    "url": "https://www.mubawab.ma/fr/a/7788676/tr%C3%A8s-bel-appart-3p-meubl%C3%A9-vue-sur-mer",
+    "title": "Très bel appart 3p meublé vue sur mer",
+    "price": 800,
+    "area": "Appartement à L'Ocean, Rabat",
+    "beds": 2,
+    "m2": 85,
+    "kindHint": "Appartement à L'Ocean, Rabat",
+    "note": "⚠️ Ad mentions short stays / per night"
+   }
+  },
+  {
+   "url": "https://www.mubawab.ma/fr/ct/sal%C3%A9/immobilier-a-louer:prmn:700:prmx:3000",
+   "status": 200,
+   "bytes": 104956,
+   "count": "12",
+   "parsed": 13,
+   "withPrice": 12,
+   "kept": 10,
+   "sample": {
+    "id": "mubawab:7493217",
+    "site": "mubawab",
+    "city": "Salé",
+    "url": "https://www.mubawab.ma/fr/a/7493217/chambre-meubl%C3%A9e-proche-tramway",
+    "title": "Chambre meublée proche tramway",
+    "price": 850,
+    "area": "Chambre à Tabriquet, Salé",
+    "beds": null,
+    "m2": 16,
+    "kindHint": "Chambre à Tabriquet, Salé",
+    "note": ""
+   }
+  },
+  {
+   "url": "https://www.mubawab.ma/fr/ct/temara/immobilier-a-louer:prmn:700:prmx:3000",
+   "status": 200,
+   "bytes": 70971,
+   "count": "6",
+   "parsed": 6,
+   "withPrice": 6,
+   "kept": 6,
+   "sample": {
+    "id": "mubawab:8474438",
+    "site": "mubawab",
+    "city": "Temara",
+    "url": "https://www.mubawab.ma/fr/a/8474438/appartement-pr%C3%A8s-de-tout-ensoleill%C3%A9",
+    "title": "Appartement près de tout \nensoleillé",
+    "price": 2800,
+    "area": "Appartement à Abbadi, Temara",
+    "beds": 2,
+    "m2": 60,
+    "kindHint": "Appartement à Abbadi, Temara",
+    "note": ""
+   }
+  },
+  {
+   "url": "https://www.marocannonces.com/maroc/location-immobilier-b305-t590.html?pge=1",
+   "status": 200,
+   "bytes": 44615,
+   "parsed": 12,
+   "withPrice": 12,
+   "kept": 0,
+   "sample": {
+    "id": "marocannonces:10518525",
+    "site": "marocannonces",
+    "city": "Rabat",
+    "url": "https://www.marocannonces.com/categorie/321/Appartements/annonce/10518525/Appartement-situ%C3%A9-nakhil-ryad.html",
+    "title": "Appartement situé nakhil ryad",
+    "price": 6500,
+    "area": "Rabat / Hay Ryad",
+    "kindHint": "Appartement"
+   }
+  },
+  {
+   "url": "https://www.marocannonces.com/maroc/location-immobilier-b305-t592.html?pge=1",
+   "status": 200,
+   "bytes": 44431,
+   "parsed": 8,
+   "withPrice": 7,
+   "kept": 2,
+   "sample": {
+    "id": "marocannonces:10504988",
+    "site": "marocannonces",
+    "city": "Salé",
+    "url": "https://www.marocannonces.com/categorie/324/Colocation/annonce/10504988/%D8%BA%D8%B1%D9%81%D8%A9-%D9%85%D8%AC%D9%87%D8%B2%D8%A9-%D9%84%D9%84%D9%83%D8%B1%D8%A7%D8%A1.html",
+    "title": "غرفة مجهزة للكراء",
+    "price": 1600,
+    "area": "Salé",
+    "kindHint": "Colocation",
+    "note": ""
+   }
+  },
+  {
+   "url": "https://www.marocannonces.com/maroc/location-immobilier-b305-t605.html?pge=1",
+   "status": 200,
+   "bytes": 44551,
+   "parsed": 11,
+   "withPrice": 11,
+   "kept": 2,
+   "sample": {
+    "id": "marocannonces:10513927",
+    "site": "marocannonces",
+    "city": "Temara",
+    "url": "https://www.marocannonces.com/categorie/321/Appartements/annonce/10513927/appartement-%C3%A0-louer-%C3%A0-temara.html",
+    "title": "Appartement à louer à temara",
+    "price": 5000,
+    "area": "Temara",
+    "kindHint": "Appartement"
+   }
+  }
+ ],
+ "checks": [],
+ "total": 31,
+ "fresh": 0,
+ "firstRun": false,
+ "hasKey": true,
+ "send": []
+}
